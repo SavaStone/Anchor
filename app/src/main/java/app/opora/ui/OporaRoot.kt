@@ -25,8 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -169,12 +171,17 @@ fun OporaRoot(
             bottomBar = {
                 if (!wide && showBar) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         tonalElevation = 0.dp
                     ) {
                         visibleTabs.forEach { tab ->
                             val labelText = stringResource(tab.label)
                             NavigationBarItem(
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary
+                                ),
                                 selected = route == tab.route,
                                 onClick = {
                                     if (route != tab.route) {
@@ -215,12 +222,17 @@ fun OporaRoot(
             Row(Modifier.fillMaxSize().padding(padding)) {
                 if (wide && showBar) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         windowInsets = WindowInsets(0, 0, 0, 0)
                     ) {
                         visibleTabs.forEach { tab ->
                             val labelText = stringResource(tab.label)
                             NavigationRailItem(
+                                colors = NavigationRailItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary
+                                ),
                                 selected = route == tab.route,
                                 onClick = {
                                     if (route != tab.route) {

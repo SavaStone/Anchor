@@ -121,7 +121,7 @@ import java.time.LocalDate
 @Composable
 fun OporaCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = OporaSpacing.cardPadding,
     content: @Composable () -> Unit
@@ -1232,6 +1232,9 @@ fun PrimaryFab(
         },
         onClick = onClick,
         modifier = modifier.semantics { this.contentDescription = contentDescription },
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
         expanded = expanded && !largeFont
     )
 }

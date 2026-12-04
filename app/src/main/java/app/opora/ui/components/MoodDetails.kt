@@ -3,6 +3,9 @@ package app.opora.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.opora.ui.theme.OporaIconSize
 import app.opora.R
@@ -73,49 +75,62 @@ fun MoodScaleCard(
         Column {
             Text(cardTitle, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(OporaSpacing.listGap))
-            // При крупном шрифте пять узких колонок рвут подписи посередине
-            // слова. Те же пять вариантов становятся строками на всю ширину.
-            if (LocalDensity.current.fontScale >= 1.5f) {
-                Column(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
-                ) {
-                    MOOD_LEVELS.forEach { level ->
-                        MoodScaleRow(
-                            level = level,
-                            selected = mood == level.value,
-                            onSelect = { onSelect(level.value) }
-                        )
-                    }
+            MoodScaleOptions(mood, onSelect)
+        }
+    }
+}
+
+@Composable
+internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.3f) {
+            Column(
+                Modifier.fillMaxWidth().selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
+            ) {
+                MOOD_LEVELS.forEach { level ->
+                    MoodScaleRow(
+                        level = level,
+                        selected = mood == level.value,
+                        onSelect = { onSelect(level.value) }
+                    )
                 }
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
-                ) {
-                    MOOD_LEVELS.forEach { level ->
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            MoodFace(
-                                level = level.value,
-                                selected = mood == level.value,
-                                onClick = { onSelect(level.value) },
-                                size = 46.dp
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MOOD_LEVELS.forEach { level ->
+                    val selected = mood == level.value
+                    val label = stringResource(level.labelRes)
+                    val description = stringResource(R.string.mood_a11y, label)
+                    val rank = stringResource(R.string.mood_level_of_five, level.value)
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerLow
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(level.labelRes),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (mood == level.value) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                            .selectable(selected, role = Role.RadioButton) { onSelect(level.value) }
+                            .semantics {
+                                contentDescription = description
+                                stateDescription = rank
+                            }
+                            .padding(vertical = OporaSpacing.s),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        MoodFace(level = level.value, selected = selected, size = 48.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            label,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }

@@ -24,17 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Огонёк серии приёма. В светлой теме берём более тёмный оранжевый:
- * исходный #E07A2F давал 2,3:1 на светлых контейнерах при норме 3:1 для иконок.
- */
-val FireColorLight = Color(0xFFA8450A)
-val FireColorDark = Color(0xFFE07A2F)
-
-/** Чернила поверх огонька: на светлом оранжевом — белые, на тёмном — почти чёрные. */
-val OnFireColorLight = Color(0xFFFFFFFF)
-val OnFireColorDark = Color(0xFF1A1006)
-
 internal val LightColors = lightColorScheme(
     primary = Color(0xFF2F6653),
     onPrimary = Color(0xFFFFFFFF),
@@ -44,10 +33,10 @@ internal val LightColors = lightColorScheme(
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFCFE9DA),
     onSecondaryContainer = Color(0xFF092017),
-    tertiary = Color(0xFF3D6373),
+    tertiary = Color(0xFF585A8A),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFC1E8FB),
-    onTertiaryContainer = Color(0xFF001F29),
+    tertiaryContainer = Color(0xFFE1DFFF),
+    onTertiaryContainer = Color(0xFF15153D),
     background = Color(0xFFF7FBF7),
     onBackground = Color(0xFF171D19),
     surface = Color(0xFFF7FBF7),
@@ -82,10 +71,10 @@ internal val DarkColors = darkColorScheme(
     onSecondary = Color(0xFF1F352A),
     secondaryContainer = Color(0xFF354B40),
     onSecondaryContainer = Color(0xFFCFE9DA),
-    tertiary = Color(0xFFA5CDDE),
-    onTertiary = Color(0xFF073543),
-    tertiaryContainer = Color(0xFF244C5B),
-    onTertiaryContainer = Color(0xFFC1E8FB),
+    tertiary = Color(0xFFC3C2FA),
+    onTertiary = Color(0xFF2C2B54),
+    tertiaryContainer = Color(0xFF41426D),
+    onTertiaryContainer = Color(0xFFE1DFFF),
     background = Color(0xFF0F1511),
     onBackground = Color(0xFFDFE4DE),
     surface = Color(0xFF0F1511),
@@ -112,27 +101,27 @@ internal val DarkColors = darkColorScheme(
 )
 
 private val OporaShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 private val OporaTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.4).sp
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 38.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.8).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.3).sp
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -255,13 +244,6 @@ val DarkMoodPalette = MoodPalette(
 val LocalMoodPalette = staticCompositionLocalOf { LightMoodPalette }
 val LocalIsDark = staticCompositionLocalOf { false }
 
-/** Огонёк в активной теме: светлый вариант темнее, тёмный — теплее. */
-@Composable
-fun fireColor(): Color = if (LocalIsDark.current) FireColorDark else FireColorLight
-
-@Composable
-fun onFireColor(): Color = if (LocalIsDark.current) OnFireColorDark else OnFireColorLight
-
 fun MoodPalette.colorFor(level: Int): Color = when (level) {
     1 -> one
     2 -> two
@@ -287,8 +269,7 @@ fun onMoodColor(level: Int): Color = LocalMoodPalette.current.onColorFor(level)
 @Composable
 fun OporaTheme(
     themeMode: String = "system",
-    // По умолчанию — статичная зелёная схема; динамический цвет включает переключатель в настройках.
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val dark = when (themeMode) {

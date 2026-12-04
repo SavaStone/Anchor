@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.opora.R
 import app.opora.data.UserMessageException
+import app.opora.data.db.AppointmentEntity
 import app.opora.data.db.OporaDatabase
 import app.opora.data.prefs.SettingsRepository
 import app.opora.security.BackupCrypto
@@ -37,6 +38,15 @@ class BackupImportTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun appointmentAlonePreventsCleanInstallRestoreOffer() = runBlocking {
+        val manager = AutoBackupManager(context, SettingsRepository(context), backup, db)
+        assertEquals(true, manager.isDatabaseEmpty())
+        db.appointmentDao().upsert(AppointmentEntity(title = "Visit", startsAt = 1L))
+        assertEquals(false, manager.isDatabaseEmpty())
+        assertEquals(null, manager.restoreOffer())
     }
 
     private suspend fun databaseDigest(): String {

@@ -51,6 +51,7 @@ import app.opora.domain.MOOD_LEVELS
 import app.opora.domain.monthYear
 import app.opora.domain.moodLevel
 import app.opora.domain.weekdayDate
+import app.opora.ui.theme.onMoodColor
 import app.opora.ui.theme.moodColor
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -106,7 +107,7 @@ fun MoodCalendar(
                     contentDescription = stringResource(R.string.calendar_prev_month)
                 )
             }
-            IconButton(onClick = { onMonthChange(1) }) {
+            IconButton(onClick = { onMonthChange(1) }, enabled = month < YearMonth.from(currentToday)) {
                 Icon(
                     Icons.Outlined.ChevronRight,
                     contentDescription = stringResource(R.string.calendar_next_month)
@@ -189,7 +190,12 @@ private fun CalendarCell(
     }
     // Штрих под номером показывает уровень последней отметки.
     val latestMood = remember(entries) {
-        entries.maxByOrNull { it.updatedAt }?.mood
+        entries.maxByOrNull { it.createdAt }?.mood
+    }
+    val dayInk = when {
+        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant
+        latestMood != null -> onMoodColor(latestMood)
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val cellShape = MaterialTheme.shapes.large
     val moodFills = moods.map { moodColor(it) }
@@ -268,22 +274,17 @@ private fun CalendarCell(
                 date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                // Номер дня всегда onSurface: цвет не единственный носитель смысла,
-                // а контраст не зависит от оттенка настроения. Для будущих дней —
-                // приглушённый onSurfaceVariant вместо 38% onSurface: 2.45:1 не читалось.
-                color = if (isFuture) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                else MaterialTheme.colorScheme.onSurface
+                color = dayInk
             )
             if (latestMood != null && !isFuture) {
                 Spacer(Modifier.height(3.dp))
                 // Длина штриха повторяет уровень настроения — подсказка не только цветом.
-                // Цвет штриха — onSurface, чтобы он читался независимо от оттенка.
                 Box(
                     Modifier
                         .width((6 + (latestMood.coerceIn(1, 5) - 1) * 4).dp)
                         .height(3.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f))
+                        .background(dayInk)
                 )
             } else {
                 // Держим одинаковую высоту ячейки, чтобы номера дней не «прыгали».

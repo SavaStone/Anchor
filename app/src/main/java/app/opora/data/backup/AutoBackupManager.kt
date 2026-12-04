@@ -10,6 +10,8 @@ import android.provider.MediaStore
 import androidx.annotation.StringRes
 import androidx.documentfile.provider.DocumentFile
 import app.opora.R
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import app.opora.data.db.OporaDatabase
 import app.opora.data.prefs.AppSettings
 import app.opora.data.prefs.SettingsRepository
@@ -89,6 +91,8 @@ class AutoBackupManager(
     private val db: OporaDatabase,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
+    private val writeMutex = Mutex()
+
     suspend fun isConfigured(): Boolean {
         val s = settings.current()
         return s.autoBackupFolderUri.isNotBlank() &&
@@ -100,6 +104,9 @@ class AutoBackupManager(
      * @param force игнорировать часовой throttle (кнопка «Сохранить сейчас»).
      */
     suspend fun run(force: Boolean = false, now: Long = clock()): AutoBackupOutcome =
+        writeMutex.withLock { writeBackup(force, now) }
+
+    private suspend fun writeBackup(force: Boolean, now: Long): AutoBackupOutcome =
         withContext(Dispatchers.IO) {
             val s = settings.current()
             val treeUri = s.treeUri() ?: return@withContext AutoBackupOutcome.NotConfigured
@@ -195,13 +202,7 @@ class AutoBackupManager(
             .sortedByDescending { it.savedAt }
     }
 
-    /** Пустая база: ни лекарств, ни отметок, ни записей дневника, ни доз. */
-    suspend fun isDatabaseEmpty(): Boolean = withContext(Dispatchers.IO) {
-        db.medicationDao().getAll().isEmpty() &&
-            db.moodDao().getAll().isEmpty() &&
-            db.journalDao().getAll().isEmpty() &&
-            db.doseDao().getAll().isEmpty()
-    }
+    suspend fun isDatabaseEmpty(): Boolean = !db.backupInventoryDao().hasRecords()
 
     /**
      * Что показать при первом запуске. Папка важнее «Загрузок»: в ней лежат

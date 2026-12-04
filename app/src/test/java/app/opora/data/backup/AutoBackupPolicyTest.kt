@@ -56,6 +56,13 @@ class AutoBackupPolicyTest {
     }
 
     @Test
+    fun `pruning leaves manually named copies and invalid timestamps alone`() {
+        val generated = AutoBackupPolicy.fileName(LocalDateTime.of(2026, 12, 4, 9, 0))
+        val names = listOf(generated, "opora-auto-before-visit.opora", "opora-auto-20261131-0900.opora")
+        assertEquals(listOf(generated), AutoBackupPolicy.staleNames(names, keep = 0))
+    }
+
+    @Test
     fun `seven or fewer backups are never deleted`() {
         val names = (0 until 7).map {
             AutoBackupPolicy.fileName(LocalDateTime.of(2026, 11, 1 + it, 12, 0))
@@ -68,6 +75,8 @@ class AutoBackupPolicyTest {
     fun `backup names are recognised strictly`() {
         assertTrue(AutoBackupPolicy.isBackupName("opora-auto-20261114-1540.opora"))
         assertFalse(AutoBackupPolicy.isBackupName("opora-auto-.opora"))
+        assertFalse(AutoBackupPolicy.isBackupName("opora-auto-20260230-1540.opora"))
+        assertTrue(AutoBackupPolicy.isBackupName("opora-auto-20240229-1540.opora"))
         assertFalse(AutoBackupPolicy.isBackupName("opora-auto-20261114-1540.opora.bak"))
         assertFalse(AutoBackupPolicy.isBackupName("auto-20261114.opora"))
     }

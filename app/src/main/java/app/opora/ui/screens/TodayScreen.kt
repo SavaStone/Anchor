@@ -1,11 +1,8 @@
 package app.opora.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,8 +70,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,32 +79,31 @@ import app.opora.R
 import app.opora.data.db.DoseLogEntity
 import app.opora.data.db.MedicationEntity
 import app.opora.domain.HomeBlock
-import app.opora.domain.MOOD_LEVELS
-import app.opora.domain.MoodLevel
 import app.opora.domain.hhmm
+import app.opora.domain.activeSnoozeUntil
 import app.opora.domain.isOverdue
 import app.opora.domain.visibleHomeBlocks
 import app.opora.domain.weekdayDate
 import app.opora.ui.TodayViewModel
 import app.opora.ui.text.formatSleep
 
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterHeader
 import app.opora.ui.components.InfoRow
 import app.opora.ui.components.MedActionCallbacks
 import app.opora.ui.components.MedActionsMenu
 import app.opora.ui.components.ConfirmDialog
-import app.opora.ui.components.MoodFace
+import app.opora.ui.components.MoodScaleOptions
 import app.opora.ui.components.OporaCard
 import app.opora.ui.components.OporaSnackbarHost
 import app.opora.ui.components.OporaTimePickerDialog
 import app.opora.ui.components.SectionHeader
 import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
-import app.opora.ui.theme.fireColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -136,7 +130,7 @@ fun TodayScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var stopping by remember { mutableStateOf<MedicationEntity?>(null) }
     val medsById = remember(state.meds) { state.meds.associateBy { it.id } }
     val undoLabel = stringResource(R.string.today_snackbar_undo)
@@ -171,7 +165,7 @@ fun TodayScreen(
 
     // Возврат к приложению после паузы: сразу перечитываем сегодняшнюю дату.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        now = LocalDateTime.now()
+        nowMillis = System.currentTimeMillis()
         vm.refresh()
     }
 
@@ -180,11 +174,11 @@ fun TodayScreen(
         if (state.today != LocalDate.now()) vm.refresh()
         var lastDate = LocalDate.now()
         while (true) {
-            delay(60_000)
-            val current = LocalDateTime.now()
-            if (current.toLocalDate() != lastDate) {
-                lastDate = current.toLocalDate()
-                now = current
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+            nowMillis = System.currentTimeMillis()
+            val currentDate = LocalDate.now()
+            if (currentDate != lastDate) {
+                lastDate = currentDate
                 vm.refresh()
             }
         }
@@ -214,7 +208,7 @@ fun TodayScreen(
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
             item {
-                HeaderDate(date = now.toLocalDate())
+                HeaderDate(date = state.today)
             }
 
             val home = visibleHomeBlocks(
@@ -284,7 +278,7 @@ fun TodayScreen(
                                         Icon(
                                             Icons.Rounded.LocalFireDepartment,
                                             contentDescription = null,
-                                            tint = fireColor(),
+                                            tint = MaterialTheme.colorScheme.tertiary,
                                             modifier = Modifier.size(OporaIconSize.compact)
                                         )
                                         Text(
@@ -312,6 +306,7 @@ fun TodayScreen(
                                     items(state.doses, key = { it.id }) { dose ->
                                         DoseRow(
                                             dose = dose,
+                                            nowMillis = nowMillis,
                                             dosageText = dosageWithForm(
                                                 context,
                                                 dose.dosage,
@@ -438,23 +433,7 @@ private fun HeaderDate(
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val text = date.weekdayDate(locale)
-    BasicText(
-        text = text,
-        style = MaterialTheme.typography.headlineLarge.copy(
-            color = MaterialTheme.colorScheme.onBackground
-        ),
-        // Две строки на всех масштабах: при 1.0 «Пятница, 14 ноября» не
-        // помещалась в одну строку и обрезалась по глифам. autoSize включается
-        // только когда две строки уже не влезают: кегль уменьшается до
-        // читаемого минимума, но месяц остаётся видимым.
-        maxLines = 2,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            maxFontSize = MaterialTheme.typography.headlineLarge.fontSize
-        ),
-        modifier = modifier
-    )
+    ChapterHeader(date.weekdayDate(locale), Chapter.Today, modifier)
 }
 
 /**
@@ -525,51 +504,7 @@ private fun MoodCheckInCard(
                 }
             }
             Spacer(Modifier.height(if (largeFont) 4.dp else 10.dp))
-            // При очень крупном шрифте пять колонок ломают подписи посередине слова —
-            // те же пять вариантов становятся списком строк с полным названием.
-            if (largeFont) {
-                Column(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
-                ) {
-                    MOOD_LEVELS.forEach { level ->
-                        MoodOptionRow(
-                            level = level,
-                            selected = current == level.value,
-                            onSelect = { onSelect(level.value) }
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    MOOD_LEVELS.forEach { level ->
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            MoodFace(
-                                level = level.value,
-                                selected = current == level.value,
-                                onClick = { onSelect(level.value) },
-                                size = 48.dp
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(level.labelRes),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (current == level.value) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
+            MoodScaleOptions(current, onSelect)
             val sleep = mood?.sleepMinutes?.let { formatSleep(context, it) }
             val anxiety = mood?.anxiety
             if (sleep != null || anxiety != null) {
@@ -591,43 +526,6 @@ private fun MoodCheckInCard(
     }
 }
 
-/** Вариант шкалы настроения в виде строки: вся строка — одна цель не меньше 48dp. */
-@Composable
-private fun MoodOptionRow(
-    level: MoodLevel,
-    selected: Boolean,
-    onSelect: () -> Unit
-) {
-    val label = stringResource(level.labelRes)
-    val a11yLabel = stringResource(R.string.mood_a11y, label)
-    val levelLabel = stringResource(R.string.a11y_level_of_five, level.value)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onSelect
-            )
-            .semantics {
-                contentDescription = a11yLabel
-                stateDescription = levelLabel
-            }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MoodFace(level = level.value, selected = selected, size = 48.dp)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
 @Composable
 fun DoseRow(
     dose: DoseLogEntity,
@@ -642,15 +540,16 @@ fun DoseRow(
     onPause: (() -> Unit)? = null,
     onResume: (() -> Unit)? = null,
     onDiscontinue: (() -> Unit)? = null,
-    onDeleteMedication: (() -> Unit)? = null
+    onDeleteMedication: (() -> Unit)? = null,
+    nowMillis: Long = System.currentTimeMillis()
 ) {
     val actualTime = dose.takenAt?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
     }
-    val snoozeTime = dose.snoozeUntil?.let {
+    val snoozeTime = dose.activeSnoozeUntil(nowMillis)?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
     }
-    val overdue = dose.isOverdue()
+    val overdue = dose.isOverdue(nowMillis)
     val skippedLabel = stringResource(R.string.dose_status_skipped).lowercase()
     val missedLabel = stringResource(R.string.dose_status_missed).lowercase()
     val overdueLabel = stringResource(R.string.dose_status_overdue).lowercase()

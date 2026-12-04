@@ -45,6 +45,20 @@ class DoseTimeTest {
     }
 
     @Test
+    fun snoozedDoseBecomesOverdueWhenTheSnoozeExpires() {
+        val until = date.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val pending = dose().copy(snoozeUntil = until)
+
+        assertTrue(pending.activeSnoozeUntil(until - 1) == until)
+        assertFalse(pending.isOverdue(until - 1, zone))
+        assertTrue(pending.activeSnoozeUntil(until) == null)
+        assertTrue(pending.isOverdue(until, zone))
+        val taken = pending.copy(status = "taken")
+        assertTrue(taken.activeSnoozeUntil(until - 1) == null)
+        assertFalse(taken.isOverdue(until, zone))
+    }
+
+    @Test
     fun springForwardGapResolvesToNextValidInstant() {
         val dstDate = LocalDate.of(2026, 3, 29)
         val gap = DoseLogEntity(

@@ -24,8 +24,8 @@ class ThemeContrastTest {
 
     @Test
     fun fireInkIsReadableInBothThemes() {
-        assertTrue(contrast(OnFireColorLight, FireColorLight) >= 4.5)
-        assertTrue(contrast(OnFireColorDark, FireColorDark) >= 4.5)
+        assertTrue(contrast(LightColors.onTertiary, LightColors.tertiary) >= 4.5)
+        assertTrue(contrast(DarkColors.onTertiary, DarkColors.tertiary) >= 4.5)
     }
 
     @Test
@@ -37,7 +37,7 @@ class ThemeContrastTest {
         ).forEach { background ->
             assertTrue(
                 "contrast on $background",
-                contrast(FireColorLight, background) >= 3.0
+                contrast(LightColors.tertiary, background) >= 3.0
             )
         }
     }
@@ -51,7 +51,7 @@ class ThemeContrastTest {
         ).forEach { background ->
             assertTrue(
                 "contrast on $background",
-                contrast(FireColorDark, background) >= 3.0
+                contrast(DarkColors.tertiary, background) >= 3.0
             )
         }
     }

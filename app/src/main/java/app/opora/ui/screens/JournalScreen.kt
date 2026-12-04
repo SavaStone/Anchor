@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
@@ -78,7 +79,8 @@ import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
 import app.opora.ui.components.PrimaryFab
 import app.opora.ui.components.Pill
-import app.opora.ui.components.ScreenTitle
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterHeader
 import app.opora.ui.components.SectionHeader
 import app.opora.ui.text.displayLabel
 import java.time.LocalDate
@@ -124,7 +126,7 @@ fun JournalScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
-            item { ScreenTitle(title = stringResource(R.string.journal_title)) }
+            item { ChapterHeader(stringResource(R.string.journal_title), Chapter.Journal) }
             item {
                 TextField(
                     value = state.query,
@@ -292,42 +294,44 @@ private fun JournalCard(
     val pinnedState = stringResource(R.string.journal_pinned_state)
     OporaCard(
         onClick = onClick,
-        color = noteColor(entry),
+        color = if (entry.pinned) MaterialTheme.colorScheme.tertiaryContainer
+        else MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.semantics {
             if (entry.pinned) stateDescription = pinnedState
         }
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Точки настроения за день: запись остаётся текстом, но
-                // читается в контексте состояния. Правится оно в «Настроении».
-                dayMoods.take(5).forEach { mark ->
-                    MoodDot(mark.mood, 8.dp)
-                    Spacer(Modifier.width(4.dp))
+            if (dayMoods.isNotEmpty() || dateLabel != null || entry.pinned) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Точки настроения за день: запись остаётся текстом, но
+                    // читается в контексте состояния. Правится оно в «Настроении».
+                    dayMoods.take(5).forEach { mark ->
+                        MoodDot(mark.mood, 8.dp)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (dateLabel != null) {
+                        Text(
+                            dateLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(OporaSpacing.s))
+                    }
+                    if (entry.pinned) {
+                        Icon(
+                            Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            modifier = Modifier.size(OporaIconSize.compact),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                if (dateLabel != null) {
-                    Text(
-                        dateLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(OporaSpacing.s))
-                }
-                if (entry.pinned) {
-                    Icon(
-                        Icons.Rounded.PushPin,
-                        contentDescription = null,
-                        modifier = Modifier.size(OporaIconSize.compact),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Spacer(Modifier.height(OporaSpacing.s))
             }
-            Spacer(Modifier.height(OporaSpacing.s))
             Text(
                 entry.title.ifBlank { stringResource(R.string.journal_untitled_note) },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -366,18 +370,6 @@ private fun JournalCard(
             }
         }
     }
-}
-
-@Composable
-private fun noteColor(entry: JournalEntity): Color {
-    val palette = listOf(
-        MaterialTheme.colorScheme.surfaceContainerLow,
-        MaterialTheme.colorScheme.surfaceContainerHigh,
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f),
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f)
-    )
-    return palette[Math.floorMod(entry.id.hashCode(), palette.size)]
 }
 
 /** Small inline preview used on the Today screen. */

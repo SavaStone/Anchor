@@ -45,13 +45,16 @@ transfer automatically.
 | Doctor report | A PDF for a selected period, with journal entries optionally included. |
 | Backups | Encrypted export/import, automatic folder backups and optional WebDAV sync. |
 
-Light/dark themes, system colors, large text, left-handed mode and customizable
-navigation are supported. Optional app lock uses your device biometrics or screen
+On Android 12 and later, Anchor uses the system color palette by default.
+You can switch to Anchor’s own colors in More. Both palettes support light and
+dark themes, large text, left-handed mode and customizable navigation. Optional app lock uses your device biometrics or screen
 lock; screenshot protection is available separately.
 
 ## Screenshots
 
-Actual app screens in dark theme, using fictional demo records and example
+[Preview the redesigned section headers in Anchor’s light and dark palettes](docs/design/material-you-headers.png).
+
+The screenshots below show the released 1.0.1 beta screens in dark theme, using fictional demo records and example
 interactions. The seven-day streak uses the app's day-restoration feature.
 No personal health records are shown.
 The migration-test database also contains fictional demo records.

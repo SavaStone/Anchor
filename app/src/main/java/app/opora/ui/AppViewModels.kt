@@ -289,16 +289,23 @@ class MoodViewModel(private val repo: OporaRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoodUiState())
 
     fun refresh() {
-        todayDate.value = LocalDate.now()
+        val today = LocalDate.now()
+        val previous = todayDate.value
+        todayDate.value = today
+        if (selected.value == previous || selected.value > today) {
+            selected.value = today
+            month.value = YearMonth.from(today)
+        }
     }
 
     fun changeMonth(delta: Int) {
-        val target = month.value.plusMonths(delta.toLong())
+        val today = todayDate.value
+        val target = minOf(month.value.plusMonths(delta.toLong()), YearMonth.from(today))
         val current = selected.value
         month.value = target
         selected.value = when {
             YearMonth.from(current) == target -> current
-            target == YearMonth.now() -> LocalDate.now()
+            target == YearMonth.from(today) -> today
             // Сохраняем привычное число месяца, насколько оно существует в новом месяце.
             else -> target.atDay(minOf(current.dayOfMonth, target.lengthOfMonth()))
         }

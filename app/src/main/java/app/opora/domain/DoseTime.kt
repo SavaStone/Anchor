@@ -26,7 +26,10 @@ fun DoseLogEntity.isScheduledBefore(
 fun DoseLogEntity.isOverdue(
     nowMillis: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault()
-): Boolean = status == "pending" && isScheduledBefore(nowMillis, zone)
+): Boolean = status == "pending" && activeSnoozeUntil(nowMillis) == null && isScheduledBefore(nowMillis, zone)
+
+fun DoseLogEntity.activeSnoozeUntil(nowMillis: Long): Long? =
+    snoozeUntil?.takeIf { status == "pending" && it > nowMillis }
 
 /**
  * Отложить можно только уже наступивший плановый приём. Иначе кнопка

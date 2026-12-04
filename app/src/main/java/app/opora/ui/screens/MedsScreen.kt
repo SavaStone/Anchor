@@ -107,16 +107,15 @@ import app.opora.domain.dayMonth
 import app.opora.domain.discontinuedDateLabel
 import app.opora.domain.formatAmount
 import app.opora.domain.hhmm
-import app.opora.domain.isScheduledBefore
+import app.opora.domain.activeSnoozeUntil
+import app.opora.domain.isOverdue
 import app.opora.domain.stopReasonLabel
 import app.opora.domain.weekdayDate
 import app.opora.domain.weekdayDateShort
 import app.opora.domain.weekdayShort
 import app.opora.ui.MedsViewModel
-import app.opora.ui.theme.onFireColor
 import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
-import app.opora.ui.theme.fireColor
 import app.opora.ui.components.EmptyState
 import app.opora.ui.components.ErrorState
 import app.opora.ui.components.IconTextRow
@@ -127,7 +126,8 @@ import app.opora.ui.components.OporaCard
 import app.opora.ui.components.OporaSnackbarHost
 import app.opora.ui.components.Pill
 import app.opora.ui.components.PrimaryFab
-import app.opora.ui.components.ScreenTitle
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterHeader
 import app.opora.ui.components.SectionHeader
 import app.opora.ui.text.scheduleSummary
 import kotlinx.coroutines.delay
@@ -203,7 +203,7 @@ fun MedsScreen(
         )
         when {
             nextPendingDose.status == "missed" -> context.getString(R.string.dose_next_missed, label)
-            nextPendingDose.isScheduledBefore(nowMillis) -> context.getString(R.string.dose_next_waiting, label)
+            nextPendingDose.isOverdue(nowMillis) -> context.getString(R.string.dose_next_waiting, label)
             else -> context.getString(R.string.dose_next, label)
         }
     } else state.nextDose?.let { (med, time) ->
@@ -297,7 +297,7 @@ fun MedsScreen(
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
         item {
-            ScreenTitle(title = stringResource(R.string.tab_meds))
+            ChapterHeader(stringResource(R.string.tab_meds), Chapter.Medication)
         }
 
         if (state.loading) {
@@ -551,7 +551,7 @@ fun MedsScreen(
                                             time,
                                             style = MaterialTheme.typography.titleMedium,
                                             color = if (doses.any {
-                                                    it.status == "missed" || it.isScheduledBefore(nowMillis)
+                                                    it.status == "missed" || it.isOverdue(nowMillis)
                                                 }
                                             ) MaterialTheme.colorScheme.error
                                             else MaterialTheme.colorScheme.onSurfaceVariant
@@ -575,7 +575,7 @@ fun MedsScreen(
                                     TodayDoseCard(
                                         dose = dose,
                                         med = medsById[dose.medicationId],
-                                        overdue = dose.isScheduledBefore(nowMillis),
+                                        nowMillis = nowMillis,
                                         onTake = { takeDose(dose) },
                                         onSkip = { skipDose(dose) },
                                         onUndo = { vm.undo(dose.id) },
@@ -991,7 +991,7 @@ private fun NoDosesTodayCard(
 private fun TodayDoseCard(
     dose: DoseLogEntity,
     med: MedicationEntity?,
-    overdue: Boolean,
+    nowMillis: Long,
     onTake: () -> Unit,
     onSkip: () -> Unit,
     onUndo: () -> Unit,
@@ -1003,10 +1003,11 @@ private fun TodayDoseCard(
     onDiscontinue: (() -> Unit)? = null,
     onDeleteMedication: (() -> Unit)? = null
 ) {
+    val overdue = dose.isOverdue(nowMillis)
     val actualTime = dose.takenAt?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
     }
-    val snoozeTime = dose.snoozeUntil?.let {
+    val snoozeTime = dose.activeSnoozeUntil(nowMillis)?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
     }
     val statusText = when (dose.status) {
@@ -1312,8 +1313,8 @@ internal fun FlameStreakCard(
                     Pill(
                         pluralStringResource(R.plurals.days, streak.current, streak.current),
                         icon = Icons.Rounded.LocalFireDepartment,
-                        color = fireColor(),
-                        contentColor = onFireColor()
+                        color = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary
                     )
                 }
             }
@@ -1396,8 +1397,8 @@ private fun FlameDay(
 ) {
     val lit = day.complete
     val tint = when {
-        day.forgiven -> fireColor().copy(alpha = 0.82f)
-        lit -> fireColor()
+        day.forgiven -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.82f)
+        lit -> MaterialTheme.colorScheme.tertiary
         day.burned -> MaterialTheme.colorScheme.error
         // Неподписанный день всё равно должен читаться: 45% давали ~2,2:1.
         else -> MaterialTheme.colorScheme.onSurfaceVariant

@@ -25,6 +25,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     exportSchema = true
 )
 abstract class OporaDatabase : RoomDatabase() {
+    abstract fun backupInventoryDao(): BackupInventoryDao
     abstract fun moodDao(): MoodDao
     abstract fun medicationDao(): MedicationDao
     abstract fun doseDao(): DoseDao

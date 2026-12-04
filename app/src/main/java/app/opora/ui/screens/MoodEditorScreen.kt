@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Schedule
@@ -74,6 +75,7 @@ import app.opora.data.db.PositiveEntity
 import app.opora.domain.dayMonth
 import app.opora.ui.MoodViewModel
 import app.opora.R
+import app.opora.ui.components.ErrorState
 import app.opora.ui.components.ConfirmDialog
 import app.opora.ui.components.ImeBackHandler
 import app.opora.ui.components.FormDialog
@@ -142,6 +144,7 @@ fun MoodEditorScreen(
     var saveTick by rememberSaveable(initialDate) { mutableIntStateOf(0) }
     var hasEntry by rememberSaveable(initialDate) { mutableStateOf(entryId != null) }
     var loading by remember { mutableStateOf(entryId != null) }
+    var loadError by remember(entryId) { mutableStateOf<Int?>(null) }
     var mood by rememberSaveable(initialDate, entryId, initialMood) { mutableStateOf(initialMood) }
     var anxietyEnabled by rememberSaveable(initialDate) { mutableStateOf(false) }
     var anxiety by rememberSaveable(initialDate) { mutableStateOf(5f) }
@@ -215,13 +218,14 @@ fun MoodEditorScreen(
                         symptoms = parseKeys(existing.symptoms).toSet()
                         note = existing.note
                     } else {
-                        error = context.getString(R.string.mood_error_not_found)
+                        loadError = R.string.mood_error_not_found
                     }
                 }
                 .onFailure {
-                    error = context.getString(R.string.mood_error_load)
+                    loadError = R.string.mood_error_load
                 }
         }
+        if (loadError != null) return@LaunchedEffect
         seeded = true
         lastSaved = if (entryId == null && initialMood != null) null else snapshot()
         loading = false
@@ -254,7 +258,7 @@ fun MoodEditorScreen(
                         symptoms = symptoms,
                         note = note,
                         entryId = currentId,
-                        occurredAt = date.atTime(
+                        occurredAt = LocalDate.ofEpochDay(dateEpoch).atTime(
                             timeMinutes / 60,
                             timeMinutes % 60
                         ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -292,7 +296,7 @@ fun MoodEditorScreen(
         }
         closing = true
         scope.launch {
-            if (deleted || mood == null || lastSaved == snapshot()) {
+            if (deleted || mood == null) {
                 onClose()
                 return@launch
             }
@@ -307,7 +311,7 @@ fun MoodEditorScreen(
     // Пауза перед автосохранением: ползунки тревоги и энергии не должны
     // писать в базу на каждый пиксель движения.
     LaunchedEffect(
-        dateEpoch, mood, anxietyEnabled, anxiety, energyEnabled, energy,
+        dateEpoch, timeMinutes, mood, anxietyEnabled, anxiety, energyEnabled, energy,
         sleepEnabled, sleepMinutes, emotions, symptoms, note, seeded
     ) {
         if (!seeded) return@LaunchedEffect
@@ -468,6 +472,16 @@ fun MoodEditorScreen(
         )
     }
 
+    loadError?.let { message ->
+        ErrorState(
+            icon = Icons.Outlined.Mood,
+            title = stringResource(R.string.mood_editor_title_edit),
+            body = stringResource(message),
+            actionLabel = stringResource(R.string.common_back),
+            onAction = onClose
+        )
+        return
+    }
     if (loading) {
         Box(Modifier.fillMaxWidth().padding(top = 120.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -506,7 +520,7 @@ fun MoodEditorScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                    } else if (saveTick > 0) {
+                    } else if (saveTick > 0 && lastSaved == snapshot()) {
                         Text(
                             stringResource(R.string.mood_saved),
                             style = MaterialTheme.typography.labelMedium,

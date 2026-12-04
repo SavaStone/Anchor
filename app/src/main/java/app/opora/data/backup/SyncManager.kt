@@ -31,10 +31,12 @@ class SyncManager(
             clientFactory(url, user, password).test()
         }
 
-    suspend fun upload(): Result<Long> = withContext(Dispatchers.IO) {
+    /** Returns the last successful upload time. A skipped automatic upload leaves it unchanged. */
+    suspend fun upload(skipEmpty: Boolean = false): Result<Long> = withContext(Dispatchers.IO) {
         runCatching {
             val cfg = settings.webDavConfig() ?: throw UserMessageException(R.string.errors_webdav_not_configured)
             val payload = backup.createPayload()
+            if (skipEmpty && payload.totalRecords == 0) return@runCatching settings.current().lastSyncAt
             val plain = json.encodeToString(payload)
             if (cfg.backupPassword.isBlank()) {
                 throw UserMessageException(R.string.errors_backup_password_required)

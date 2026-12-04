@@ -123,7 +123,8 @@ import app.opora.ui.components.MenuIcon
 import app.opora.ui.components.OporaCard
 import app.opora.ui.theme.OporaSpacing
 import app.opora.ui.components.OporaTimePickerDialog
-import app.opora.ui.components.ScreenTitle
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterHeader
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
@@ -247,7 +248,7 @@ fun MoreScreen(
         verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
     ) {
         item {
-            ScreenTitle(title = stringResource(R.string.more_title))
+            ChapterHeader(stringResource(R.string.more_title), Chapter.More)
         }
         item {
             OporaCard(color = MaterialTheme.colorScheme.primaryContainer) {

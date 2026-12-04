@@ -32,7 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterArt
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.Mood
@@ -201,26 +202,12 @@ private fun WelcomePage(appName: String) {
         // прижимался к верхнему краю — центрируем его в доступной высоте.
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            Modifier
-                .size(190.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Outlined.FavoriteBorder,
-                contentDescription = null,
-                modifier = Modifier.size(74.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
+        ChapterArt(Chapter.Today, Modifier.size(156.dp))
         Spacer(Modifier.height(OporaSpacing.xl))
         Text(
             stringResource(R.string.onboarding_welcome_title, appName),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(OporaSpacing.s))
         Text(

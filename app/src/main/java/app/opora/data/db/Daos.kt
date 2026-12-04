@@ -8,6 +8,22 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+interface BackupInventoryDao {
+    /** Stop at the first user record without loading journal text or dose history into memory. */
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM mood_entries UNION ALL SELECT 1 FROM medications
+            UNION ALL SELECT 1 FROM dose_logs UNION ALL SELECT 1 FROM journal_entries
+            UNION ALL SELECT 1 FROM custom_tags UNION ALL SELECT 1 FROM positive_entries
+            UNION ALL SELECT 1 FROM appointments UNION ALL SELECT 1 FROM safety_plan
+            UNION ALL SELECT 1 FROM forgiven_dose_days UNION ALL SELECT 1 FROM schedule_snapshots
+            UNION ALL SELECT 1 FROM medication_pauses
+        )
+    """)
+    suspend fun hasRecords(): Boolean
+}
+
+@Dao
 interface MoodDao {
     @Query("SELECT * FROM mood_entries ORDER BY date DESC")
     fun observeAll(): Flow<List<MoodEntity>>

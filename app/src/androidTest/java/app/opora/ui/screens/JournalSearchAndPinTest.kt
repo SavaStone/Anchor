@@ -1,10 +1,12 @@
 package app.opora.ui.screens
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class JournalSearchAndPinTest {
@@ -70,6 +73,42 @@ class JournalSearchAndPinTest {
         runBlocking {
             assertEquals(0, db.journalDao().getAll().size)
         }
+    }
+
+    @Test
+    fun movingPipeBetweenTitleAndBodyPersistsBothFields() {
+        val entry = runBlocking { repo.saveJournalText(JournalEntity(title = "a|b", body = "c")) }
+        val vm = JournalViewModel(repo)
+        val closed = AtomicBoolean()
+        compose.setContent {
+            OporaTheme { JournalEditorScreen(entry.id, vm, onClose = { closed.set(true) }) }
+        }
+        val title = TestStrings.get(R.string.journal_title_field_a11y)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription(title).performTextReplacement("a")
+        compose.onNodeWithContentDescription(TestStrings.get(R.string.journal_body_field_a11y))
+            .performTextReplacement("b|c")
+        compose.onNodeWithText(TestStrings.get(R.string.journal_done)).performClick()
+        compose.waitUntil(10_000) { closed.get() }
+        val saved = runBlocking { repo.journalEntry(entry.id) }
+        assertEquals("a", saved?.title)
+        assertEquals("b|c", saved?.body)
+    }
+
+    @Test
+    fun missingEntryCannotBeOverwrittenWithAnEmptyForm() {
+        val vm = JournalViewModel(repo)
+        compose.setContent {
+            OporaTheme { JournalEditorScreen("deleted-note", vm, onClose = {}) }
+        }
+        val error = TestStrings.get(R.string.journal_error_load)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(error).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription(TestStrings.get(R.string.journal_title_field_a11y))
+            .assertDoesNotExist()
     }
 
     @Test

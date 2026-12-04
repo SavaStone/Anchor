@@ -107,7 +107,7 @@ class AutoSyncWorker(
         }
         if (!settings.webDavEnabled || !settings.autoSync) return Result.success()
 
-        val result = container.sync.upload()
+        val result = container.sync.upload(skipEmpty = true)
         val error = result.exceptionOrNull() ?: return Result.success()
         if (error is CancellationException) throw error
 

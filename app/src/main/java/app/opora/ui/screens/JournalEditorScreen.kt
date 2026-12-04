@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -78,6 +79,7 @@ import app.opora.domain.moodLevel
 import app.opora.domain.parseKeys
 import app.opora.ui.text.formatSleep
 import app.opora.ui.JournalViewModel
+import app.opora.ui.components.ErrorState
 import app.opora.ui.components.ConfirmDialog
 import app.opora.ui.components.ImeBackHandler
 import app.opora.ui.components.DateChip
@@ -127,7 +129,8 @@ fun JournalEditorScreen(
     var createdAt by rememberSaveable(entryId) { mutableStateOf(System.currentTimeMillis()) }
     var loaded by rememberSaveable(entryId) { mutableStateOf(entryId == null) }
     var seeded by rememberSaveable(entryId) { mutableStateOf(false) }
-    var lastSaved by rememberSaveable(entryId) { mutableStateOf<String?>(null) }
+    var lastSaved by rememberSaveable(entryId) { mutableStateOf<ArrayList<String>?>(null) }
+    var loadFailed by remember(entryId) { mutableStateOf(false) }
     var saveTick by rememberSaveable(entryId) { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -142,14 +145,12 @@ fun JournalEditorScreen(
     val state by vm.state.collectAsState()
     val context = LocalContext.current
 
-    fun snapshot(): String = "$entryDate|$title|$body|$tagsText|$pinned"
+    fun snapshot() = arrayListOf(entryDate.toString(), title, body, tagsText, pinned.toString())
 
     // Закрепление само по себе — не содержание: пустая заметка не должна
     // создаваться только из-за нажатого пина.
     fun formEmpty(): Boolean =
         title.isBlank() && body.isBlank() && tagsText.isBlank()
-
-    fun nothingToSave(): Boolean = currentId == null && formEmpty()
 
     LaunchedEffect(entryId) {
         if (seeded) {
@@ -166,66 +167,57 @@ fun JournalEditorScreen(
                         entryDate = entry.entryDate ?: entry.journalDate().toEpochDay()
                         pinned = entry.pinned
                         createdAt = entry.createdAt
+                    } else {
+                        loadFailed = true
                     }
                 }
                 .onFailure {
-                    error = context.getString(R.string.journal_error_load)
+                    loadFailed = true
                 }
         }
+        if (loadFailed) return@LaunchedEffect
         loaded = true
         seeded = true
         lastSaved = snapshot()
     }
 
     suspend fun persist(): Boolean = persistMutex.withLock {
-        if (deleted) return@withLock true
-        // Новую запись очистили до пустого состояния: пустая карточка в ленте
-        // не нужна. Существующую запись так не удаляем — её мог открыть
-        // пользователь осознанно, и с ней может быть связана старая отметка.
-        if (entryId == null && formEmpty()) {
-            val id = currentId
-            if (id != null) {
-                val removed = runCatching { vm.deleteNow(id) }
-                    .onFailure {
-                        error = context.getString(R.string.journal_error_remove_empty)
-                    }
-                    .isSuccess
-                if (!removed) return@withLock false
-                currentId = null
-            }
-            lastSaved = snapshot()
-            return@withLock true
-        }
-        if (lastSaved == snapshot() || nothingToSave()) return@withLock true
-        var ok = true
-        do {
+        while (!deleted) {
             val snap = snapshot()
-            val entry = JournalEntity(
-                id = currentId.orEmpty(),
-                title = title,
-                body = body,
-                tags = tagsText.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                    .joinToString(","),
-                entryDate = entryDate,
-                pinned = pinned,
-                createdAt = createdAt,
-                updatedAt = System.currentTimeMillis()
-            )
-            runCatching { vm.save(entry) }
-                .onSuccess { saved ->
-                    currentId = saved.id
-                    error = null
+            if (snap == lastSaved) break
+            if (entryId == null && formEmpty()) {
+                // A new draft may have been autosaved before the user cleared it.
+                currentId?.let { id ->
+                    runCatching { vm.deleteNow(id) }.getOrElse {
+                        error = context.getString(R.string.journal_error_remove_empty)
+                        return@withLock false
+                    }
+                    currentId = null
                 }
-                .onFailure {
+            } else {
+                val entry = JournalEntity(
+                    id = currentId.orEmpty(),
+                    title = title,
+                    body = body,
+                    tags = tagsText.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                        .joinToString(","),
+                    entryDate = entryDate,
+                    pinned = pinned,
+                    createdAt = createdAt,
+                    updatedAt = System.currentTimeMillis()
+                )
+                val saved = runCatching { vm.save(entry) }.getOrElse {
                     error = context.getString(R.string.journal_error_save)
-                    ok = false
+                    return@withLock false
                 }
-            if (ok) {
-                lastSaved = snap
+                currentId = saved.id
                 saveTick++
             }
-        } while (ok && snapshot() != lastSaved)
-        ok
+            error = null
+            // Only acknowledge the fields actually written before the suspension.
+            lastSaved = snap
+        }
+        true
     }
 
     fun requestClose() {
@@ -237,10 +229,6 @@ fun JournalEditorScreen(
         }
         scope.launch {
             if (!loaded) {
-                onClose()
-                return@launch
-            }
-            if (nothingToSave() || lastSaved == snapshot()) {
                 onClose()
                 return@launch
             }
@@ -310,6 +298,16 @@ fun JournalEditorScreen(
             .joinToString(", ")
     }
 
+    if (loadFailed) {
+        ErrorState(
+            icon = Icons.Outlined.AutoStories,
+            title = stringResource(R.string.journal_title),
+            body = stringResource(R.string.journal_error_load),
+            actionLabel = stringResource(R.string.common_back),
+            onAction = onClose
+        )
+        return
+    }
     if (!loaded) {
         LoadingState(modifier.fillMaxWidth().padding(top = 120.dp))
         return
@@ -340,7 +338,7 @@ fun JournalEditorScreen(
             Text(
                 when {
                     saving -> stringResource(R.string.journal_saving)
-                    saveTick > 0 -> stringResource(R.string.journal_saved)
+                    saveTick > 0 && lastSaved == snapshot() -> stringResource(R.string.journal_saved)
                     else -> ""
                 },
                 style = MaterialTheme.typography.labelMedium,

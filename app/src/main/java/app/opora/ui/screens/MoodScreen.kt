@@ -76,7 +76,8 @@ import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
 import app.opora.ui.components.Pill
 import app.opora.ui.components.PrimaryFab
-import app.opora.ui.components.ScreenTitle
+import app.opora.ui.components.Chapter
+import app.opora.ui.components.ChapterHeader
 import app.opora.ui.components.SectionHeader
 import app.opora.ui.theme.moodColor
 import app.opora.ui.text.displayLabel
@@ -135,7 +136,7 @@ fun MoodScreen(
         ) {
             item {
                 MoodSection {
-                    ScreenTitle(title = stringResource(R.string.mood_title))
+                    ChapterHeader(stringResource(R.string.mood_title), Chapter.Mood)
                 }
             }
 
@@ -399,7 +400,7 @@ private fun SelectedDayCard(
     onEditEntry: (Long) -> Unit
 ) {
     val future = date.isAfter(today)
-    val latest = entries.maxByOrNull { it.updatedAt }
+    val latest = entries.maxByOrNull { it.createdAt }
     val locale = LocalConfiguration.current.locales[0]
     val context = LocalContext.current
     val dateText = if (date.year != today.year) {

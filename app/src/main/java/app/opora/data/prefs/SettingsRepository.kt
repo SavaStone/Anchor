@@ -23,7 +23,7 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val userName: String = "",
     val themeMode: String = "system", // system | light | dark
-    val dynamicColor: Boolean = false,
+    val dynamicColor: Boolean = true,
     val leftHanded: Boolean = false,
     val homeBlocks: String = DEFAULT_HOME_ORDER,
     val hiddenHomeBlocks: String = DEFAULT_HIDDEN_HOME_BLOCKS,
@@ -117,7 +117,7 @@ class SettingsRepository(
             onboardingDone = p[Keys.onboardingDone] ?: false,
             userName = p[Keys.userName] ?: "",
             themeMode = p[Keys.themeMode] ?: "system",
-            dynamicColor = p[Keys.dynamicColor] ?: false,
+            dynamicColor = p[Keys.dynamicColor] ?: true,
             leftHanded = p[Keys.leftHanded] ?: false,
             homeBlocks = parseHomeBlocks(p[Keys.homeBlocks] ?: DEFAULT_HOME_ORDER)
                 .joinToString(",") { it.key },

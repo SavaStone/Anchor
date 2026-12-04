@@ -33,7 +33,7 @@ class BackupManager(
         prettyPrint = false
     }
 
-    suspend fun createPayload(): BackupPayload = withContext(Dispatchers.IO) {
+    suspend fun createPayload(): BackupPayload = db.withTransaction {
         BackupPayload(
             exportedAt = System.currentTimeMillis(),
             moods = db.moodDao().getAll(),
