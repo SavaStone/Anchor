@@ -1,5 +1,10 @@
 package app.opora.ui.screens
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.LinearProgressIndicator
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +37,6 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -54,14 +58,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.TextButton
@@ -324,7 +325,9 @@ fun MedsScreen(
                 EmptyState(
                     icon = Icons.Outlined.Medication,
                     title = stringResource(R.string.meds_empty_title),
-                    body = stringResource(R.string.meds_empty_body)
+                    body = stringResource(R.string.meds_empty_body),
+                    actionLabel = stringResource(R.string.add_medication),
+                    onAction = onAddMedication
                 )
             }
         } else {
@@ -427,49 +430,32 @@ fun MedsScreen(
                         stringResource(R.string.meds_tab_list_desc),
                         stringResource(R.string.meds_tab_history_desc)
                     )
-                    val tabItems: @Composable () -> Unit = {
+                    Row(
+                        Modifier.fillMaxWidth().selectableGroup()
+                            .then(if (largeFont) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         labels.forEachIndexed { index, title ->
-                            Tab(
-                                selected = tab == index,
-                                onClick = { tab = index },
-                                selectedContentColor = MaterialTheme.colorScheme.primary,
-                                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                text = {
-                                    Text(
-                                        title,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = if (largeFont) {
-                                            Modifier.clearAndSetSemantics {
-                                                contentDescription = descriptions[index]
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                }
+                            val active = tab == index
+                            val tone by animateColorAsState(
+                                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                label = "medicationTab"
                             )
+                            Box(
+                                (if (largeFont) Modifier else Modifier.weight(1f))
+                                    .clip(RoundedCornerShape(if (active) 24.dp else 10.dp))
+                                    .background(tone)
+                                    .selectable(active, role = Role.Tab) { tab = index }
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(title, style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = if (largeFont) Modifier.clearAndSetSemantics { contentDescription = descriptions[index] } else Modifier)
+                            }
                         }
-                    }
-                    if (largeFont) {
-                        ScrollableTabRow(
-                            selectedTabIndex = tab,
-                            modifier = Modifier.clip(MaterialTheme.shapes.extraLarge),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            edgePadding = 0.dp,
-                            divider = {},
-                            tabs = tabItems
-                        )
-                    } else {
-                        TabRow(
-                            selectedTabIndex = tab,
-                            modifier = Modifier.clip(MaterialTheme.shapes.extraLarge),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            divider = {},
-                            tabs = tabItems
-                        )
                     }
                 }
             }
@@ -479,53 +465,23 @@ fun MedsScreen(
                     val prn = state.meds.filter { it.active && it.scheduleType == "as_needed" }
                     val takenCount = resolvedToday.count { it.status == "taken" }
                     item {
-                        val headerLargeFont = LocalDensity.current.fontScale >= 1.5f
-                        val title: @Composable () -> Unit = {
+                        val scheme = MaterialTheme.colorScheme
+                        OporaCard(color = scheme.primaryContainer, contentPadding = 18.dp) {
                             Column {
-                                Text(
-                                    stringResource(R.string.meds_today_header),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                                Text(
-                                    state.today.weekdayDateShort(locale),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        val counter: @Composable () -> Unit = {
-                            if (scheduledToday.isNotEmpty()) {
-                                Pill(
-                                    stringResource(
-                                        R.string.meds_taken_of,
-                                        takenCount,
-                                        scheduledToday.size
-                                    ),
-                                    modifier = Modifier.clearAndSetSemantics {
-                                        contentDescription = context.getString(
-                                            R.string.meds_taken_of_a11y,
-                                            takenCount,
-                                            scheduledToday.size
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                        if (headerLargeFont) {
-                            // Крупный шрифт: счётчик уходит под заголовок, иначе
-                            // его закрывает плавающая кнопка справа.
-                            Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                title()
-                                Spacer(Modifier.height(OporaSpacing.s))
-                                counter()
-                            }
-                        } else {
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 4.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                Box(Modifier.weight(1f)) { title() }
-                                counter()
+                                Text(state.today.weekdayDateShort(locale), style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.meds_today_header), style = MaterialTheme.typography.headlineSmall)
+                                if (scheduledToday.isNotEmpty()) {
+                                    Spacer(Modifier.height(14.dp))
+                                    Text(stringResource(R.string.meds_taken_of, takenCount, scheduledToday.size),
+                                        style = MaterialTheme.typography.displaySmall,
+                                        modifier = Modifier.clearAndSetSemantics {
+                                            contentDescription = context.getString(R.string.meds_taken_of_a11y, takenCount, scheduledToday.size)
+                                        })
+                                    Spacer(Modifier.height(8.dp))
+                                    LinearProgressIndicator(progress = { takenCount.toFloat() / scheduledToday.size },
+                                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                                        color = scheme.primary, trackColor = scheme.surface)
+                                }
                             }
                         }
                     }
@@ -1029,20 +985,26 @@ private fun TodayDoseCard(
         else MaterialTheme.colorScheme.onSurfaceVariant
     }
     val context = LocalContext.current
-    OporaCard(contentPadding = 0.dp) {
+    val scheme = MaterialTheme.colorScheme
+    val tile by animateColorAsState(
+        when (dose.status) {
+            "taken" -> scheme.secondaryContainer
+            "missed" -> scheme.errorContainer
+            else -> scheme.surfaceContainerHigh
+        }, label = "doseStatus"
+    )
+    OporaCard(color = tile, contentPadding = 0.dp) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = OporaSpacing.l, end = OporaSpacing.xs, top = OporaSpacing.m, bottom = OporaSpacing.m),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(Color(med?.color ?: dose.color))
-            )
-            Spacer(Modifier.width(OporaSpacing.s))
+            val medColor = med?.color ?: dose.color
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(15.dp, 8.dp, 15.dp, 8.dp))
+                .background(Color(medColor)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Medication, null, modifier = Modifier.size(21.dp),
+                    tint = app.opora.ui.theme.medicationOnColor(medColor))
+            }
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     dose.medicationName,

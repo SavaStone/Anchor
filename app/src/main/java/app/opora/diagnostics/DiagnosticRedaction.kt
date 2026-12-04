@@ -17,7 +17,8 @@ object DiagnosticRedaction {
 
     private val WHITESPACE = Regex("\\s+")
     private val URL = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
-    private val EMAIL = Regex("""[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""")
+    // Start once per contiguous local part, including on long lines without an address.
+    private val EMAIL = Regex("""(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""")
     private val AUTH_HEADER =
         Regex("""(?i)\b(authorization|proxy-authorization)\b\s*[:=]\s*[^\r\n]+""")
     private val BEARER =

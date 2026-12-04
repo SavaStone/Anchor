@@ -1,6 +1,8 @@
 package app.opora.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +22,28 @@ class ThemeContrastTest {
         val lighter = maxOf(first, second)
         val darker = minOf(first, second)
         return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    @Test
+    fun moodLevelsFollowSystemRolesAndKeepTheirMatchingInk() {
+        for (scheme in listOf(LightColors, DarkColors)) {
+            val palette = scheme.moodPalette()
+            val roles = listOf(
+                scheme.tertiary to scheme.onTertiary,
+                scheme.tertiaryContainer to scheme.onTertiaryContainer,
+                scheme.secondaryContainer to scheme.onSecondaryContainer,
+                scheme.primaryContainer to scheme.onPrimaryContainer,
+                scheme.primary to scheme.onPrimary
+            )
+            roles.forEachIndexed { index, (fill, ink) ->
+                assertEquals(fill, palette.colorFor(index + 1))
+                assertEquals(ink, palette.onColorFor(index + 1))
+                assertTrue(contrast(fill, ink) >= 4.5)
+            }
+        }
+        val recolored = LightColors.copy(primary = Color(0xFF403187), tertiary = Color(0xFF774058))
+        assertNotEquals(LightColors.moodPalette().five, recolored.moodPalette().five)
+        assertNotEquals(LightColors.moodPalette().one, recolored.moodPalette().one)
     }
 
     @Test

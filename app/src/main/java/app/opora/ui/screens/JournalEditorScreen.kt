@@ -2,6 +2,12 @@
 
 package app.opora.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -383,67 +389,85 @@ fun JournalEditorScreen(
             )
         }
 
-        val titleA11y = stringResource(R.string.journal_title_field_a11y)
-        BasicTextField(
-            value = title,
-            onValueChange = { title = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .semantics { contentDescription = titleA11y },
-            textStyle = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            singleLine = true,
-            decorationBox = { innerTextField ->
-                Box {
-                    if (title.isEmpty()) {
-                        Text(
-                            stringResource(R.string.journal_title_placeholder),
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp, 30.dp, 30.dp, 8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(18.dp)
+        ) {
+            val titleA11y = stringResource(R.string.journal_title_field_a11y)
+            BasicTextField(
+                value = title,
+                onValueChange = { title = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .semantics { contentDescription = titleA11y },
+                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                singleLine = true,
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (title.isEmpty()) {
+                            Text(
+                                stringResource(R.string.journal_title_placeholder),
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
-            }
-        )
+            )
 
-        DateChip(
-            date = entryDay,
-            onClick = { showDatePicker = true }
-        )
+            DateChip(
+                date = entryDay,
+                onClick = { showDatePicker = true }
+            )
 
-        Spacer(Modifier.height(16.dp))
-        val bodyA11y = stringResource(R.string.journal_body_field_a11y)
-        BasicTextField(
-            value = body,
-            onValueChange = { body = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 280.dp)
-                .semantics { contentDescription = bodyA11y },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            decorationBox = { innerTextField ->
-                Box {
-                    if (body.isEmpty()) {
-                        Text(
-                            stringResource(R.string.journal_body_placeholder),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            Spacer(Modifier.height(16.dp))
+            val lineInk = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
+            val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+            val bodyA11y = stringResource(R.string.journal_body_field_a11y)
+            BasicTextField(
+                value = body,
+                onValueChange = { body = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 210.dp)
+                    .drawBehind {
+                        val spacing = lineHeight.toPx().coerceAtLeast(1f)
+                        var y = spacing
+                        while (y < size.height) {
+                            drawLine(lineInk, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                            y += spacing
+                        }
                     }
-                    innerTextField()
+                    .semantics { contentDescription = bodyA11y },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (body.isEmpty()) {
+                            Text(
+                                stringResource(R.string.journal_body_placeholder),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        innerTextField()
+                    }
                 }
-            }
-        )
+            )
+
+        }
 
         Spacer(Modifier.height(16.dp))
         Divider()

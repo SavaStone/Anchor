@@ -1,5 +1,22 @@
 package app.opora.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -23,16 +40,12 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -170,50 +183,37 @@ fun OporaRoot(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (!wide && showBar) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .selectableGroup().padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         visibleTabs.forEach { tab ->
-                            val labelText = stringResource(tab.label)
-                            NavigationBarItem(
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primary,
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary
-                                ),
-                                selected = route == tab.route,
-                                onClick = {
-                                    if (route != tab.route) {
-                                        navigateTab(tab.route)
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        if (route == tab.route) tab.selectedIcon else tab.icon,
-                                        // Без видимой подписи имя остаётся у иконки.
-                                        contentDescription = if (largeFont) labelText else null
-                                    )
-                                },
-                                label = if (largeFont) {
-                                    null
-                                } else {
-                                    {
-                                        // Одна строка при обычном шрифте: иначе подпись
-                                        // рвётся посередине слова. Полное имя остаётся
-                                        // в семантике, поэтому TalkBack читает его целиком.
-                                        Text(
-                                            text = labelText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            softWrap = false,
-                                            modifier = Modifier.clearAndSetSemantics {
-                                                contentDescription = labelText
-                                            }
-                                        )
-                                    }
+                            val active = route == tab.route
+                            val label = stringResource(tab.label)
+                            val colors = MaterialTheme.colorScheme
+                            val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainerHigh,
+                                label = "navigationColor")
+                            val width by animateFloatAsState(if (active && !largeFont) 1.3f else 1f, label = "navigationWidth")
+                            Column(
+                                Modifier.weight(width).clip(RoundedCornerShape(if (active) 24.dp else 12.dp))
+                                    .background(fill)
+                                    .selectable(active, role = Role.Tab) { if (!active) navigateTab(tab.route) }
+                                    .semantics { contentDescription = label }
+                                    .heightIn(min = 54.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                val ink = if (active) colors.onPrimary else colors.onSurfaceVariant
+                                Icon(if (active) tab.selectedIcon else tab.icon, null, tint = ink)
+                                if (!largeFont) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall, color = ink,
+                                        modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -289,6 +289,7 @@ fun OporaRoot(
                     onOpenMeds = { navigateTab("meds") },
                     onAddMedication = { openRoute("med_edit") },
                     onOpenJournal = { navigateTab("journal") },
+                    onNewJournalEntry = { openRoute("journal_edit") },
                     onOpenAppointments = { openRoute("appointments") },
                     onEditMedication = { id -> openRoute("med_edit?id=$id") }
                 )

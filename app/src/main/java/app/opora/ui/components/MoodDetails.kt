@@ -1,5 +1,9 @@
 package app.opora.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
@@ -106,31 +110,25 @@ internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
                     val label = stringResource(level.labelRes)
                     val description = stringResource(R.string.mood_a11y, label)
                     val rank = stringResource(R.string.mood_level_of_five, level.value)
+                    val weight by animateFloatAsState(if (selected) 1.24f else 1f, label = "choiceWidth")
+                    val fill by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        label = "choiceTone"
+                    )
+                    val ink = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Column(
-                        modifier = Modifier.weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerLow
-                            )
+                        Modifier.weight(weight)
+                            .clip(RoundedCornerShape(if (selected) 26.dp else 15.dp))
+                            .background(fill)
                             .selectable(selected, role = Role.RadioButton) { onSelect(level.value) }
-                            .semantics {
-                                contentDescription = description
-                                stateDescription = rank
-                            }
-                            .padding(vertical = OporaSpacing.s),
+                            .semantics { contentDescription = description; stateDescription = rank }
+                            .padding(horizontal = 1.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        MoodFace(level = level.value, selected = selected, size = 48.dp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            label,
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                        MoodFace(level.value, selected, size = 48.dp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall,
+                            color = ink, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -150,7 +148,9 @@ private fun MoodScaleRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+            .heightIn(min = 56.dp)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -160,7 +160,7 @@ private fun MoodScaleRow(
                 contentDescription = a11yLabel
                 stateDescription = levelOfFive
             }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MoodFace(level = level.value, selected = selected, size = 48.dp)
@@ -194,7 +194,7 @@ fun BodyMetricsCard(
     val anxietyTitle = stringResource(R.string.mood_anxiety_title)
     val energyTitle = stringResource(R.string.mood_energy_title)
     val sleepTitle = stringResource(R.string.mood_sleep_title)
-    OporaCard(modifier) {
+    OporaCard(modifier, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionHeader(
                 stringResource(R.string.mood_body_metrics_title),
@@ -206,7 +206,7 @@ fun BodyMetricsCard(
                 checked = anxietyEnabled,
                 onCheckedChange = onAnxietyEnabled
             )
-            if (anxietyEnabled) {
+            AnimatedVisibility(visible = anxietyEnabled) {
                 ValueSlider(
                     value = anxiety,
                     onChange = onAnxiety,
@@ -219,7 +219,7 @@ fun BodyMetricsCard(
                 checked = energyEnabled,
                 onCheckedChange = onEnergyEnabled
             )
-            if (energyEnabled) {
+            AnimatedVisibility(visible = energyEnabled) {
                 ValueSlider(
                     value = energy,
                     onChange = onEnergy,
@@ -232,7 +232,7 @@ fun BodyMetricsCard(
                 checked = sleepEnabled,
                 onCheckedChange = onSleepEnabled
             )
-            if (sleepEnabled) {
+            AnimatedVisibility(visible = sleepEnabled) {
                 ValueSlider(
                     value = sleepMinutes,
                     onChange = onSleep,
@@ -397,7 +397,11 @@ private fun ValueSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..10f,
     steps: Int = 9
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Slider(
             value = value,
             onValueChange = onChange,
@@ -410,7 +414,7 @@ private fun ValueSlider(
         Text(
             valueText,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(start = OporaSpacing.s)
         )
     }

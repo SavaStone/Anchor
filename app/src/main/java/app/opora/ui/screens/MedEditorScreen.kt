@@ -1,5 +1,12 @@
 package app.opora.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.animation.animateColorAsState
 import android.app.TimePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
@@ -32,10 +39,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -594,18 +599,39 @@ fun MedEditorScreen(
                 Column {
                     SectionHeader(stringResource(R.string.med_editor_section_schedule))
                     Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s)) {
-                        listOf(
-                            "daily" to R.string.meds_schedule_daily,
-                            "weekly" to R.string.schedule_weekdays,
-                            "interval" to R.string.schedule_interval_days,
-                            "as_needed" to R.string.meds_schedule_as_needed
-                        ).forEach { (key, labelRes) ->
-                            FilterChip(
-                                selected = scheduleType == key,
-                                onClick = { scheduleType = key },
-                                label = { Text(stringResource(labelRes)) }
-                            )
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.4f) 1 else 2
+                        val choices = listOf(
+                            Triple("daily", R.string.meds_schedule_daily, Icons.Outlined.Today),
+                            Triple("weekly", R.string.schedule_weekdays, Icons.Outlined.CalendarMonth),
+                            Triple("interval", R.string.schedule_interval_days, Icons.Outlined.Repeat),
+                            Triple("as_needed", R.string.meds_schedule_as_needed, Icons.Outlined.Medication)
+                        )
+                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            choices.chunked(columns).forEach { choicesInRow ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    choicesInRow.forEach { (key, labelRes, icon) ->
+                                        val chosen = scheduleType == key
+                                        val colors = MaterialTheme.colorScheme
+                                        val fill by animateColorAsState(
+                                            if (chosen) colors.primary else colors.surfaceContainerHigh, label = "schedule"
+                                        )
+                                        val ink = if (chosen) colors.onPrimary else colors.onSurface
+                                        Row(
+                                            Modifier.weight(1f)
+                                                .clip(RoundedCornerShape(if (chosen) 24.dp else 12.dp))
+                                                .background(fill)
+                                                .selectable(chosen, role = Role.RadioButton) { scheduleType = key }
+                                                .heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(icon, null, modifier = Modifier.size(20.dp), tint = ink)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = ink)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.height(OporaSpacing.s))

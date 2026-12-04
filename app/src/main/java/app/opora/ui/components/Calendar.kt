@@ -1,5 +1,10 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -194,36 +198,20 @@ private fun CalendarCell(
     }
     val dayInk = when {
         isFuture -> MaterialTheme.colorScheme.onSurfaceVariant
+        isToday && latestMood == null -> MaterialTheme.colorScheme.onPrimaryContainer
         latestMood != null -> onMoodColor(latestMood)
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val cellShape = MaterialTheme.shapes.large
-    val moodFills = moods.map { moodColor(it) }
-    val bg = when {
+    val cellShape = remember(latestMood, isToday) {
+        if (latestMood != null) moodShape(latestMood) else RoundedCornerShape(if (isToday) 22.dp else 12.dp)
+    }
+    val bg by animateColorAsState(when {
         isFuture -> Color.Transparent
-        moodFills.isNotEmpty() -> moodFills.first()
-        isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        else -> MaterialTheme.colorScheme.surface
-    }
-    // Жёсткие цветовые остановки делят ячейку на полосы, а не смешивают цвета
-    // в градиент: иначе два настроения читались бы как третье, промежуточное.
-    val moodBrush = if (moodFills.size > 1) {
-        val stops = buildList {
-            moodFills.forEachIndexed { index, color ->
-                add(index.toFloat() / moodFills.size to color)
-                add((index + 1).toFloat() / moodFills.size to color)
-            }
-        }
-        Brush.horizontalGradient(*stops.toTypedArray())
-    } else {
-        null
-    }
-    val borderColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary
-        isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        isFuture -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    }
+        latestMood != null -> moodColor(latestMood)
+        isToday -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }, label = "calendarDay")
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     val interactive = enabled && !isFuture
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -254,12 +242,6 @@ private fun CalendarCell(
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .clip(cellShape)
-            .then(
-                if (moodBrush != null) Modifier.background(moodBrush)
-                else Modifier.background(bg)
-            )
-            .border(if (isSelected) 2.dp else 1.dp, borderColor, cellShape)
             .selectable(
                 selected = isSelected,
                 enabled = interactive,
@@ -269,7 +251,12 @@ private fun CalendarCell(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxWidth().padding(2.dp).clip(cellShape).background(bg)
+                .then(if (isSelected || isToday) Modifier.border(2.dp, borderColor, cellShape) else Modifier)
+                .padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
                 date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -278,14 +265,14 @@ private fun CalendarCell(
             )
             if (latestMood != null && !isFuture) {
                 Spacer(Modifier.height(3.dp))
-                // Длина штриха повторяет уровень настроения — подсказка не только цветом.
-                Box(
-                    Modifier
-                        .width((6 + (latestMood.coerceIn(1, 5) - 1) * 4).dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(dayInk)
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    moods.forEach { level ->
+                        Box(Modifier.width(if (level == latestMood) (4 + level * 2).dp else 3.dp)
+                            .height(3.dp).clip(CircleShape).background(
+                                if (level == latestMood) dayInk else moodColor(level)
+                            ))
+                    }
+                }
             } else {
                 // Держим одинаковую высоту ячейки, чтобы номера дней не «прыгали».
                 Spacer(Modifier.height(OporaSpacing.s))

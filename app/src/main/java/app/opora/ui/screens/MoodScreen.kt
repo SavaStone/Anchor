@@ -1,5 +1,9 @@
 package app.opora.ui.screens
 
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +51,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -151,16 +153,6 @@ fun MoodScreen(
                         }
                     }
                 }
-            } else if (!state.hasEntries) {
-                item {
-                    MoodSection {
-                        EmptyState(
-                            icon = Icons.Outlined.SelfImprovement,
-                            title = stringResource(R.string.mood_empty_title),
-                            body = stringResource(R.string.mood_empty_body)
-                        )
-                    }
-                }
             } else {
                 item {
                     // Полноширинная карточка: 360dp − 2×12dp = 336dp на семь ячеек.
@@ -209,141 +201,152 @@ fun MoodScreen(
                     }
                 }
 
-                item {
-                    MoodSection {
-                        SectionHeader(stringResource(R.string.mood_period_30_days))
+                if (!state.hasEntries) {
+                    item {
+                        MoodSection {
+                            EmptyState(icon = Icons.Outlined.SelfImprovement,
+                                title = stringResource(R.string.mood_empty_title),
+                                body = stringResource(R.string.mood_empty_body))
+                        }
                     }
-                }
+                } else {
+                    item {
+                        MoodSection {
+                            SectionHeader(stringResource(R.string.mood_period_30_days))
+                        }
+                    }
 
-                item {
-                    MoodSection {
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val columns = if (maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.3f) 1 else 2
-                            val dash = stringResource(R.string.common_dash)
-                            val metrics = listOf(
-                                (state.stats30.avgMood?.let { formatDecimal(it, locale) } ?: dash) to
-                                    stringResource(R.string.mood_metric_mood),
-                                (state.stats30.avgAnxiety?.let { formatDecimal(it, locale) } ?: dash) to
-                                    stringResource(R.string.mood_metric_anxiety),
-                                (state.stats30.avgSleepMinutes?.let { formatSleep(context, it) } ?: dash) to
-                                    stringResource(R.string.mood_metric_sleep),
-                                state.stats30.count.toString() to pluralStringResource(
-                                    R.plurals.mood_mark_label, state.stats30.count
+                    item {
+                        MoodSection {
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val columns = if (maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.3f) 1 else 2
+                                val dash = stringResource(R.string.common_dash)
+                                val metrics = listOf(
+                                    (state.stats30.avgMood?.let { formatDecimal(it, locale) } ?: dash) to
+                                        stringResource(R.string.mood_metric_mood),
+                                    (state.stats30.avgAnxiety?.let { formatDecimal(it, locale) } ?: dash) to
+                                        stringResource(R.string.mood_metric_anxiety),
+                                    (state.stats30.avgSleepMinutes?.let { formatSleep(context, it) } ?: dash) to
+                                        stringResource(R.string.mood_metric_sleep),
+                                    state.stats30.count.toString() to pluralStringResource(
+                                        R.plurals.mood_mark_label, state.stats30.count
+                                    )
                                 )
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                metrics.chunked(columns).forEachIndexed { rowIndex, rowMetrics ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        rowMetrics.forEachIndexed { columnIndex, (value, label) ->
-                                            val index = rowIndex * columns + columnIndex
-                                            MetricTile(
-                                                value = value,
-                                                label = label,
-                                                modifier = Modifier.weight(1f),
-                                                valueTag = if (index == 3) "mood-metric-count" else null,
-                                                labelTag = if (index == 3) "mood-metric-count-label" else null
-                                            )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    metrics.chunked(columns).forEachIndexed { rowIndex, rowMetrics ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            rowMetrics.forEachIndexed { columnIndex, (value, label) ->
+                                                val index = rowIndex * columns + columnIndex
+                                                MetricTile(
+                                                    value = value,
+                                                    label = label,
+                                                    metricIndex = index,
+                                                    modifier = Modifier.weight(1f),
+                                                    valueTag = if (index == 3) "mood-metric-count" else null,
+                                                    labelTag = if (index == 3) "mood-metric-count-label" else null
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                item {
-                    MoodSection {
-                        OporaCard {
-                            Column {
-                                SectionHeader(
-                                    stringResource(R.string.mood_title),
-                                    subtitle = stringResource(R.string.mood_scale_hint)
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                MoodTrendChart(state.allEntries, days = 30)
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    MoodSection {
-                        OporaCard {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Outlined.WaterDrop,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.size(OporaIconSize.inline)
-                                    )
-                                    Spacer(Modifier.width(OporaSpacing.s))
-                                    SectionHeader(
-                                        stringResource(R.string.mood_anxiety_title),
-                                        subtitle = stringResource(R.string.mood_anxiety_hint)
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                AnxietyTrendChart(state.allEntries, days = 30)
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    MoodSection {
-                        OporaCard {
-                            Column {
-                                SectionHeader(stringResource(R.string.mood_distribution))
-                                Spacer(Modifier.height(OporaSpacing.listGap))
-                                MoodDistribution(state.stats30.distribution)
-                            }
-                        }
-                    }
-                }
-
-                if (state.stats30.topEmotions.isNotEmpty() || state.stats30.topSymptoms.isNotEmpty()) {
                     item {
                         MoodSection {
                             OporaCard {
                                 Column {
-                                    if (state.stats30.topEmotions.isNotEmpty()) {
-                                        SectionHeader(stringResource(R.string.mood_top_emotions))
-                                        Spacer(Modifier.height(8.dp))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
-                                            verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
-                                        ) {
-                                            state.stats30.topEmotions.forEach { (key, count) ->
-                                                Pill(
-                                                    stringResource(
-                                                        R.string.mood_tag_count,
-                                                        state.emotionTags.displayLabel(context, key),
-                                                        count
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                                )
+                                    SectionHeader(
+                                        stringResource(R.string.mood_title),
+                                        subtitle = stringResource(R.string.mood_scale_hint)
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    MoodTrendChart(state.allEntries, days = 30)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        MoodSection {
+                            OporaCard {
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Outlined.WaterDrop,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(OporaIconSize.inline)
+                                        )
+                                        Spacer(Modifier.width(OporaSpacing.s))
+                                        SectionHeader(
+                                            stringResource(R.string.mood_anxiety_title),
+                                            subtitle = stringResource(R.string.mood_anxiety_hint)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    AnxietyTrendChart(state.allEntries, days = 30)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        MoodSection {
+                            OporaCard {
+                                Column {
+                                    SectionHeader(stringResource(R.string.mood_distribution))
+                                    Spacer(Modifier.height(OporaSpacing.listGap))
+                                    MoodDistribution(state.stats30.distribution)
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.stats30.topEmotions.isNotEmpty() || state.stats30.topSymptoms.isNotEmpty()) {
+                        item {
+                            MoodSection {
+                                OporaCard {
+                                    Column {
+                                        if (state.stats30.topEmotions.isNotEmpty()) {
+                                            SectionHeader(stringResource(R.string.mood_top_emotions))
+                                            Spacer(Modifier.height(8.dp))
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
+                                                verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
+                                            ) {
+                                                state.stats30.topEmotions.forEach { (key, count) ->
+                                                    Pill(
+                                                        stringResource(
+                                                            R.string.mood_tag_count,
+                                                            state.emotionTags.displayLabel(context, key),
+                                                            count
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                    if (state.stats30.topSymptoms.isNotEmpty()) {
-                                        Spacer(Modifier.height(OporaSpacing.listGap))
-                                        SectionHeader(stringResource(R.string.mood_top_symptoms))
-                                        Spacer(Modifier.height(8.dp))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
-                                            verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
-                                        ) {
-                                            state.stats30.topSymptoms.forEach { (key, count) ->
-                                                Pill(
-                                                    stringResource(
-                                                        R.string.mood_tag_count,
-                                                        state.symptomTags.displayLabel(context, key),
-                                                        count
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                                )
+                                        if (state.stats30.topSymptoms.isNotEmpty()) {
+                                            Spacer(Modifier.height(OporaSpacing.listGap))
+                                            SectionHeader(stringResource(R.string.mood_top_symptoms))
+                                            Spacer(Modifier.height(8.dp))
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
+                                                verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
+                                            ) {
+                                                state.stats30.topSymptoms.forEach { (key, count) ->
+                                                    Pill(
+                                                        stringResource(
+                                                            R.string.mood_tag_count,
+                                                            state.symptomTags.displayLabel(context, key),
+                                                            count
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -351,11 +354,11 @@ fun MoodScreen(
                             }
                         }
                     }
-                }
 
-                item {
-                    MoodSection {
-                        InsightCard(state.insights, state.emotionTags)
+                    item {
+                        MoodSection {
+                            InsightCard(state.insights, state.emotionTags)
+                        }
                     }
                 }
             }
@@ -525,26 +528,24 @@ internal fun MetricTile(
     label: String,
     modifier: Modifier = Modifier,
     valueTag: String? = null,
-    labelTag: String? = null
+    labelTag: String? = null,
+    metricIndex: Int = 0
 ) {
-    OporaCard(modifier = modifier.heightIn(min = 76.dp), contentPadding = OporaSpacing.m) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = if (labelTag != null) Modifier.testTag(labelTag) else Modifier
-            )
+    val scheme = MaterialTheme.colorScheme
+    val (fill, ink, icon) = when (metricIndex) {
+        0 -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, Icons.Outlined.FavoriteBorder)
+        1 -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, Icons.Outlined.Timeline)
+        2 -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, Icons.Outlined.NightsStay)
+        else -> Triple(scheme.surfaceContainerHigh, scheme.onSurface, Icons.Outlined.GridView)
+    }
+    OporaCard(modifier = modifier, color = fill, contentPadding = 14.dp) {
+        Column(Modifier.fillMaxWidth()) {
+            Icon(icon, null, modifier = Modifier.size(20.dp), tint = ink)
+            Spacer(Modifier.height(12.dp))
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = ink,
+                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = ink,
+                modifier = if (labelTag != null) Modifier.testTag(labelTag) else Modifier)
         }
     }
 }

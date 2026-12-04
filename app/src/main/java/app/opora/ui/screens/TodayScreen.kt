@@ -1,5 +1,14 @@
 package app.opora.ui.screens
 
+import app.opora.ui.components.EmptyState
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Button
+import app.opora.ui.components.MoodFace
+import app.opora.domain.moodLevel
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,40 +21,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,10 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -87,16 +79,12 @@ import app.opora.domain.weekdayDate
 import app.opora.ui.TodayViewModel
 import app.opora.ui.text.formatSleep
 
-import app.opora.ui.components.Chapter
-import app.opora.ui.components.ChapterHeader
-import app.opora.ui.components.InfoRow
 import app.opora.ui.components.MedActionCallbacks
 import app.opora.ui.components.MedActionsMenu
 import app.opora.ui.components.ConfirmDialog
 import app.opora.ui.components.MoodScaleOptions
 import app.opora.ui.components.OporaCard
 import app.opora.ui.components.OporaSnackbarHost
-import app.opora.ui.components.OporaTimePickerDialog
 import app.opora.ui.components.SectionHeader
 import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
@@ -117,7 +105,8 @@ fun TodayScreen(
     onOpenJournal: () -> Unit,
     onOpenAppointments: () -> Unit,
     onEditMedication: (String) -> Unit = {},
-    onSelectMood: (LocalDate, Int) -> Unit = { _, _ -> }
+    onSelectMood: (LocalDate, Int) -> Unit = { _, _ -> },
+    onNewJournalEntry: () -> Unit = onOpenJournal
 ) {
     val state by vm.state.collectAsState()
     if (state.loading) {
@@ -228,196 +217,148 @@ fun TodayScreen(
                     }
 
                     HomeBlock.MEDS -> {
-                if (state.meds.isEmpty()) {
-                item {
-                    OporaCard(color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Column {
-                            Text(
-                                stringResource(R.string.empty_med_title),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(R.string.today_meds_empty_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            FilledTonalButton(onClick = onAddMedication) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(OporaIconSize.inline))
-                                Spacer(Modifier.width(OporaSpacing.s))
-                                Text(stringResource(R.string.add_medication))
-                            }
-                        }
-                    }
-                }
-            } else {
-                item {
-                    OporaCard {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SectionHeader(
-                                    stringResource(R.string.home_block_meds),
-                                    Modifier.weight(1f)
+                        if (state.meds.isEmpty()) {
+                            item {
+                                EmptyState(
+                                    icon = Icons.Outlined.Medication,
+                                    title = stringResource(R.string.empty_med_title),
+                                    body = stringResource(R.string.today_meds_empty_body),
+                                    actionLabel = stringResource(R.string.add_medication),
+                                    onAction = onAddMedication
                                 )
-                                val streak = state.doseStreak.current
-                                val chipText = if (streak > 0) {
-                                    pluralStringResource(R.plurals.days, streak, streak)
-                                } else {
-                                    stringResource(R.string.streak_none)
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Row(
-                                        Modifier.padding(horizontal = OporaSpacing.m, vertical = OporaSpacing.xs),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.LocalFireDepartment,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(OporaIconSize.compact)
-                                        )
-                                        Text(
-                                            chipText,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
+                            }
+                        } else {
+                            item(key = "home-dose-summary") {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                                    SectionHeader(stringResource(R.string.home_block_meds))
+                                    if (state.doses.isEmpty()) {
+                                        Text(stringResource(R.string.today_no_doses), style = MaterialTheme.typography.bodyMedium)
+                                    } else {
+                                        val taken = state.doses.count { it.status == "taken" }
+                                        Text(stringResource(R.string.meds_taken_of_a11y, taken, state.doses.size),
+                                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                        Spacer(Modifier.height(8.dp))
+                                        LinearProgressIndicator(progress = { taken.toFloat() / state.doses.size },
+                                            modifier = Modifier.fillMaxWidth())
+                                    }
+                                    if (state.doseStreak.current > 0) {
+                                        Text(stringResource(R.string.meds_streak_title) + " · " +
+                                            pluralStringResource(R.plurals.days, state.doseStreak.current, state.doseStreak.current),
+                                            style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            if (state.doses.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.today_no_doses),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = OporaSpacing.s)
-                                )
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 480.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    items(state.doses, key = { it.id }) { dose ->
-                                        DoseRow(
-                                            dose = dose,
-                                            nowMillis = nowMillis,
-                                            dosageText = dosageWithForm(
-                                                context,
-                                                dose.dosage,
-                                                medsById[dose.medicationId]?.form
-                                            ),
-                                            onTake = { takeDose(dose) },
-                                            onSkip = { skipDose(dose) },
-                                            onUndo = { vm.undo(dose.id) },
-                                            onEditTime = { vm.setDoseTime(dose.id, it) },
-                                            onDelete = { vm.deleteDose(dose.id) },
-                                            medication = medsById[dose.medicationId],
-                                            onPause = {
-                                                medsById[dose.medicationId]?.let { vm.pause(it.id) }
-                                            },
-                                            onResume = {
-                                                medsById[dose.medicationId]?.let { vm.resume(it.id) }
-                                            },
-                                            onDiscontinue = {
-                                                medsById[dose.medicationId]?.let { stopping = it }
-                                            },
-                                            onDeleteMedication = {
-                                                medsById[dose.medicationId]?.let { vm.deleteMedication(it.id) }
-                                            },
-                                            onOpenMedication = medsById[dose.medicationId]?.let { med ->
-                                                { onEditMedication(med.id) }
-                                            }
-                                        )
-                                    }
+                            items(state.doses, key = { "home-dose-${it.id}" }) { dose ->
+                                OporaCard(color = MaterialTheme.colorScheme.surfaceContainer, contentPadding = 8.dp) {
+                                    DoseRow(
+                                        dose = dose,
+                                        nowMillis = nowMillis,
+                                        dosageText = dosageWithForm(
+                                            context,
+                                            dose.dosage,
+                                            medsById[dose.medicationId]?.form
+                                        ),
+                                        onTake = { takeDose(dose) },
+                                        onSkip = { skipDose(dose) },
+                                        onUndo = { vm.undo(dose.id) },
+                                        onEditTime = { vm.setDoseTime(dose.id, it) },
+                                        onDelete = { vm.deleteDose(dose.id) },
+                                        medication = medsById[dose.medicationId],
+                                        onPause = {
+                                            medsById[dose.medicationId]?.let { vm.pause(it.id) }
+                                        },
+                                        onResume = {
+                                            medsById[dose.medicationId]?.let { vm.resume(it.id) }
+                                        },
+                                        onDiscontinue = {
+                                            medsById[dose.medicationId]?.let { stopping = it }
+                                        },
+                                        onDeleteMedication = {
+                                            medsById[dose.medicationId]?.let { vm.deleteMedication(it.id) }
+                                        },
+                                        onOpenMedication = medsById[dose.medicationId]?.let { med ->
+                                            { onEditMedication(med.id) }
+                                        }
+                                    )
                                 }
                             }
-                            TextButton(onClick = onOpenMeds, modifier = Modifier.align(Alignment.End)) {
-                                Text(stringResource(R.string.today_all_meds))
-                                Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(OporaIconSize.inline))
+                            item {
+                                TextButton(onClick = onOpenMeds) {
+                                    Text(stringResource(R.string.today_all_meds))
+                                    Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(OporaIconSize.inline))
+                                }
                             }
                         }
                     }
-                }
-            }
-            }
 
                     HomeBlock.APPOINTMENT -> {
-                state.nextAppointment?.let { appointment ->
-                item {
-                    val days = ChronoUnit.DAYS.between(state.today, LocalDate.ofEpochDay(
-                        java.time.Instant.ofEpochMilli(appointment.startsAt)
-                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
-                    ))
-                    OporaCard(
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        onClick = onOpenAppointments
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Event,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
+                        state.nextAppointment?.let { appointment ->
+                            item {
+                                val days = ChronoUnit.DAYS.between(state.today, LocalDate.ofEpochDay(
+                                    java.time.Instant.ofEpochMilli(appointment.startsAt)
+                                        .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                                ))
+                                OporaCard(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    onClick = onOpenAppointments
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier
+                                                .size(46.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Event,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                            )
+                                        }
+                                        Spacer(Modifier.width(OporaSpacing.listGap))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                appointment.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            )
+                                            Text(
+                                                appointmentSubtitle(appointment.startsAt, appointment.place, days),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f)
+                                            )
+                                        }
+                                        Icon(
+                                            Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                        )
+                                    }
+                                }
                             }
-                            Spacer(Modifier.width(OporaSpacing.listGap))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    appointment.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    appointmentSubtitle(appointment.startsAt, appointment.place, days),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f)
-                                )
+                        }
+                    }
+
+                    HomeBlock.JOURNAL -> item {
+                        OporaCard(color = MaterialTheme.colorScheme.tertiaryContainer) {
+                            Column {
+                                Text(stringResource(R.string.home_block_journal), style = MaterialTheme.typography.headlineSmall)
+                                Text(stringResource(R.string.today_journal_subtitle), style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(12.dp))
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = onNewJournalEntry) {
+                                        Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.journal_new_short))
+                                    }
+                                    TextButton(onClick = onOpenJournal) { Text(stringResource(R.string.journal_title)) }
+                                }
                             }
-                            Icon(
-                                Icons.Outlined.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
                         }
                     }
                 }
             }
-            }
-
-                    HomeBlock.JOURNAL -> {
-            item {
-                // Вся карточка — одна цель; вложенная кнопка дублировала бы действие и ломала семантику.
-                OporaCard(onClick = onOpenJournal) {
-                    InfoRow(
-                        icon = Icons.Outlined.AutoStories,
-                        title = stringResource(R.string.home_block_journal),
-                        subtitle = stringResource(R.string.today_journal_subtitle),
-                        trailing = {
-                            Icon(
-                                Icons.Outlined.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    )
-                }
-            }
-            }
-                    }
-                }
-
         }
 
         OporaSnackbarHost(
@@ -433,7 +374,12 @@ private fun HeaderDate(
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    ChapterHeader(date.weekdayDate(locale), Chapter.Today, modifier)
+    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+        Text(date.weekdayDate(locale), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.semantics { heading() })
+    }
 }
 
 /**
@@ -467,44 +413,31 @@ private fun MoodCheckInCard(
     onDetails: () -> Unit
 ) {
     val current = mood?.mood
-    val largeFont = LocalDensity.current.fontScale >= 1.5f
     val context = LocalContext.current
-    OporaCard {
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        if (current == null) colors.secondaryContainer else colors.primaryContainer, label = "checkIn"
+    )
+    OporaCard(color = background, contentPadding = 16.dp) {
         Column {
-            // На крупном шрифте заголовок и действие не делят строку: иначе
-            // слово «Настроение» рвётся посередине.
-            if (largeFont) {
-                SectionHeader(
-                    stringResource(R.string.home_block_mood)
-                )
-                TextButton(
-                    onClick = onDetails,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(
-                        stringResource(
-                            if (current == null) R.string.today_add_details else R.string.today_details
-                        )
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.home_block_mood), style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
+                        style = MaterialTheme.typography.headlineMedium)
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader(
-                        stringResource(R.string.home_block_mood),
-                        Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onDetails) {
-                        Text(
-                            stringResource(
-                                if (current == null) R.string.today_add_details
-                                else R.string.today_details
-                            )
-                        )
-                    }
+                if (current != null) {
+                    Spacer(Modifier.width(10.dp))
+                    MoodFace(current, selected = false, size = 66.dp)
                 }
             }
-            Spacer(Modifier.height(if (largeFont) 4.dp else 10.dp))
+            Spacer(Modifier.height(18.dp))
             MoodScaleOptions(current, onSelect)
+            TextButton(onClick = onDetails, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(if (current == null) R.string.today_add_details else R.string.today_details))
+                Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(18.dp))
+            }
             val sleep = mood?.sleepMinutes?.let { formatSleep(context, it) }
             val anxiety = mood?.anxiety
             if (sleep != null || anxiety != null) {
@@ -592,7 +525,9 @@ fun DoseRow(
             style = MaterialTheme.typography.titleSmall,
             color = statusColor,
             maxLines = 1,
-            modifier = Modifier.widthIn(min = 46.dp).padding(end = 10.dp)
+            modifier = Modifier.padding(end = 8.dp)
+                .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(horizontal = 8.dp, vertical = 7.dp)
         )
         Column(Modifier.weight(1f)) {
             Text(

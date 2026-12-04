@@ -1,5 +1,8 @@
 package app.opora.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import app.opora.R
 
 import android.os.Build
@@ -266,6 +269,13 @@ fun moodColor(level: Int): Color = LocalMoodPalette.current.colorFor(level)
 @Composable
 fun onMoodColor(level: Int): Color = LocalMoodPalette.current.onColorFor(level)
 
+internal fun ColorScheme.moodPalette() = MoodPalette(
+    one = tertiary, two = tertiaryContainer, three = secondaryContainer,
+    four = primaryContainer, five = primary,
+    onOne = onTertiary, onTwo = onTertiaryContainer, onThree = onSecondaryContainer,
+    onFour = onPrimaryContainer, onFive = onPrimary
+)
+
 @Composable
 fun OporaTheme(
     themeMode: String = "system",
@@ -278,13 +288,19 @@ fun OporaTheme(
         else -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
-    val scheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
+    val configuration = LocalConfiguration.current
+    val useSystemPalette = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val scheme = remember(context, configuration, dark, useSystemPalette) {
+        when {
+            useSystemPalette && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            dark -> DarkColors
+            else -> LightColors
+        }
     }
-    val palette = if (dark) DarkMoodPalette else LightMoodPalette
+    val palette = remember(scheme, useSystemPalette, dark) {
+        if (useSystemPalette) scheme.moodPalette() else if (dark) DarkMoodPalette else LightMoodPalette
+    }
 
     CompositionLocalProvider(
         LocalMoodPalette provides palette,

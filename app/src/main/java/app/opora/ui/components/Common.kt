@@ -1,13 +1,14 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.PI
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +67,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -314,6 +314,26 @@ fun BrandMark(size: Dp = 84.dp) {
     }
 }
 
+// Distinct silhouettes keep all five levels recognisable with monochrome system colours.
+internal fun moodShape(level: Int): Shape = when (level) {
+    1 -> RoundedCornerShape(22, 22, 44, 44)
+    2 -> RoundedCornerShape(45, 18, 45, 18)
+    3 -> RoundedCornerShape(30)
+    4 -> RoundedCornerShape(50, 50, 23, 50)
+    else -> FlowerShape
+}
+
+private val FlowerShape = GenericShape { size, _ ->
+    for (step in 0 until 96) {
+        val angle = step * 2 * PI / 96
+        val radius = 0.465 + 0.035 * cos(8 * angle)
+        val x = size.width * (0.5 + radius * cos(angle)).toFloat()
+        val y = size.height * (0.5 + radius * sin(angle)).toFloat()
+        if (step == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 @Composable
 fun MoodFace(
     level: Int,
@@ -323,6 +343,7 @@ fun MoodFace(
     size: Dp = 48.dp
 ) {
     val faceColor = moodColor(level)
+    val silhouette = remember(level) { moodShape(level) }
     val ink = onMoodColor(level)
     val scale by animateFloatAsState(
         targetValue = if (selected) 1.06f else 1f,
@@ -350,12 +371,12 @@ fun MoodFace(
         modifier
             .size(targetSize)
             .scale(scale)
-            .clip(CircleShape)
+            .clip(silhouette)
             .background(faceColor)
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) ink else faceColor,
-                shape = CircleShape
+                shape = silhouette
             )
             .then(interaction)
     ) {
@@ -781,36 +802,27 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxWidth().padding(vertical = OporaSpacing.xl, horizontal = OporaSpacing.l),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp, 12.dp, 32.dp, 12.dp))
+            .background(colors.secondaryContainer)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.Start
     ) {
         Box(
-            Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(60.dp).clip(FlowerShape).background(colors.secondary),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(32.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp), tint = colors.onSecondary)
         }
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(OporaSpacing.s))
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.onSecondaryContainer)
+        Spacer(Modifier.height(8.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.onSecondaryContainer)
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+            Spacer(Modifier.height(18.dp))
+            androidx.compose.material3.Button(onClick = onAction) { Text(actionLabel) }
         }
     }
 }
