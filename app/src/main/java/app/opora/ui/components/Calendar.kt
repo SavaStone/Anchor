@@ -1,5 +1,11 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.animateColorAsState
@@ -46,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.opora.ui.theme.OporaSpacing
@@ -85,25 +92,14 @@ fun MoodCalendar(
     }
 
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                month.atDay(1).monthYear(locale),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
-            )
+        val title = month.atDay(1).monthYear(locale)
+        val controls: @Composable RowScope.() -> Unit = {
             if (month != YearMonth.from(currentToday)) {
                 TextButton(onClick = {
                     val diff = (currentToday.year - month.year) * 12 +
                         (currentToday.monthValue - month.monthValue)
                     onMonthChange(diff)
                 }) { Text(stringResource(R.string.tab_today)) }
-            } else {
-                Spacer(Modifier.height(1.dp))
             }
             IconButton(onClick = { onMonthChange(-1) }) {
                 Icon(
@@ -118,11 +114,25 @@ fun MoodCalendar(
                 )
             }
         }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 328.dp || LocalDensity.current.fontScale >= 1.3f) {
+                Column {
+                    AdaptiveHeading(title, MaterialTheme.typography.titleLarge, Modifier.semantics { heading() })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically, content = controls)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    AdaptiveHeading(title, MaterialTheme.typography.titleLarge, Modifier.weight(1f).semantics { heading() })
+                    controls()
+                }
+            }
+        }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth()) {
             weekdayLabels.forEach { label ->
                 Text(
-                    label,
+                    if (LocalDensity.current.fontScale >= 1.5f) label.take(2) else label,
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
@@ -187,10 +197,9 @@ private fun CalendarCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Несколько отметок за день — несколько цветов в ячейке. Уровни без повторов:
-    // две отметки «хорошо» не должны делить день на две одинаковые полосы.
+    // Each distinct level gets one mark beneath the day number.
     val moods = remember(entries) {
-        entries.mapNotNull { it.mood }.distinct().sorted()
+        entries.map { it.mood }.distinct().sorted()
     }
     // Штрих под номером показывает уровень последней отметки.
     val latestMood = remember(entries) {
@@ -211,7 +220,7 @@ private fun CalendarCell(
         isToday -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }, label = "calendarDay")
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val borderColor = if (latestMood != null) dayInk else MaterialTheme.colorScheme.primary
     val interactive = enabled && !isFuture
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -253,15 +262,19 @@ private fun CalendarCell(
     ) {
         Column(
             Modifier.fillMaxWidth().padding(2.dp).clip(cellShape).background(bg)
-                .then(if (isSelected || isToday) Modifier.border(2.dp, borderColor, cellShape) else Modifier)
+                .then(if (isSelected) Modifier.border(2.dp, borderColor, cellShape) else Modifier)
                 .padding(vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                color = dayInk
+            BasicText(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = dayInk, textAlign = TextAlign.Center,
+                    textDecoration = if (isToday) TextDecoration.Underline else TextDecoration.None
+                ),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.bodyMedium.fontSize)
             )
             if (latestMood != null && !isFuture) {
                 Spacer(Modifier.height(3.dp))

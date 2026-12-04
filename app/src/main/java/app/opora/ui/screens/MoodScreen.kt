@@ -1,5 +1,6 @@
 package app.opora.ui.screens
 
+import app.opora.ui.components.ActionPane
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
@@ -121,7 +122,14 @@ fun MoodScreen(
 
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
 
-    Box(Modifier.fillMaxSize()) {
+    ActionPane(leftHanded, action = { compact ->
+        PrimaryFab(
+            text = stringResource(R.string.mood_mark_action),
+            contentDescription = stringResource(R.string.mood_mark_a11y),
+            onClick = { onEditMood(state.selectedDate, null) },
+            expanded = fabExpanded && !compact
+        )
+    }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
@@ -129,10 +137,8 @@ fun MoodScreen(
             // чтобы семь ячеек оставались не меньше 48dp по ширине. Нижний отступ
             // оставляет место FAB, чтобы он не перекрывал последнюю карточку.
             contentPadding = PaddingValues(
-                start = OporaSpacing.screenGutter,
-                end = OporaSpacing.screenGutter,
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.fabClearance
+                bottom = OporaSpacing.screenBottom
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
@@ -155,35 +161,39 @@ fun MoodScreen(
                 }
             } else {
                 item {
-                    // Полноширинная карточка: 360dp − 2×12dp = 336dp на семь ячеек.
-                    OporaCard(contentPadding = 12.dp) {
-                        Column {
-                            MoodCalendar(
-                                month = state.month,
-                                entries = entriesByDate,
-                                selected = state.selectedDate,
-                                today = state.today,
-                                onSelect = { date ->
-                                    vm.select(date)
-                                    // Календарь — способ посмотреть прошлые дни, а не
-                                    // редактор. Открываем его только для сегодняшней
-                                    // даты (можно добавить ещё отметку) и для вчерашней,
-                                    // если она ещё пустая. Старые дни остаются
-                                    // просмотром; отметить их можно кнопкой в карточке.
-                                    val hasEntries = entriesByDate[date.toEpochDay()]
-                                        ?.isNotEmpty() == true
-                                    if (shouldOpenMoodEditor(date, state.today, hasEntries)) {
-                                        onEditMood(
-                                            date,
-                                            entriesByDate[date.toEpochDay()]
-                                                ?.maxByOrNull { it.createdAt }?.id
-                                        )
-                                    }
-                                },
-                                onMonthChange = vm::changeMonth
-                            )
-                            Spacer(Modifier.height(OporaSpacing.s))
-                            MoodLegend()
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val spare = (maxWidth - 48.dp * 7).coerceAtLeast(0.dp) / 2
+                        val inner = spare.coerceIn(2.dp, 12.dp)
+                        val outer = (spare - inner).coerceIn(0.dp, OporaSpacing.screenGutter)
+                        OporaCard(Modifier.padding(horizontal = outer), contentPadding = inner) {
+                            Column {
+                                MoodCalendar(
+                                    month = state.month,
+                                    entries = entriesByDate,
+                                    selected = state.selectedDate,
+                                    today = state.today,
+                                    onSelect = { date ->
+                                        vm.select(date)
+                                        // Календарь — способ посмотреть прошлые дни, а не
+                                        // редактор. Открываем его только для сегодняшней
+                                        // даты (можно добавить ещё отметку) и для вчерашней,
+                                        // если она ещё пустая. Старые дни остаются
+                                        // просмотром; отметить их можно кнопкой в карточке.
+                                        val hasEntries = entriesByDate[date.toEpochDay()]
+                                            ?.isNotEmpty() == true
+                                        if (shouldOpenMoodEditor(date, state.today, hasEntries)) {
+                                            onEditMood(
+                                                date,
+                                                entriesByDate[date.toEpochDay()]
+                                                    ?.maxByOrNull { it.createdAt }?.id
+                                            )
+                                        }
+                                    },
+                                    onMonthChange = vm::changeMonth
+                                )
+                                Spacer(Modifier.height(OporaSpacing.s))
+                                MoodLegend()
+                            }
                         }
                     }
                 }
@@ -363,22 +373,14 @@ fun MoodScreen(
                 }
             }
         }
-        PrimaryFab(
-            text = stringResource(R.string.mood_mark_action),
-            contentDescription = stringResource(R.string.mood_mark_a11y),
-            onClick = { onEditMood(state.selectedDate, null) },
-            expanded = fabExpanded,
-            modifier = Modifier
-                .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(OporaSpacing.l)
-        )
+
     }
 }
 
 /** Единые горизонтальные поля для всех блоков, кроме полноширинного календаря. */
 @Composable
 private fun MoodSection(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = OporaSpacing.screenGutter)) {
         content()
     }
 }

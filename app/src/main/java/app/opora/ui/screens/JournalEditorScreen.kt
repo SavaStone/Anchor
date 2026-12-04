@@ -2,6 +2,8 @@
 
 package app.opora.ui.screens
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -334,49 +336,58 @@ fun JournalEditorScreen(
                 bottom = OporaSpacing.screenBottom
             )
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { requestClose() }) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.journal_back)
-                )
-            }
-            Text(
-                when {
-                    saving -> stringResource(R.string.journal_saving)
-                    saveTick > 0 && lastSaved == snapshot() -> stringResource(R.string.journal_saved)
-                    else -> ""
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { pinned = !pinned }) {
-                Icon(
-                    if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = if (pinned) {
-                        stringResource(R.string.journal_unpin)
+        val saveStatus = when {
+            saving -> stringResource(R.string.journal_saving)
+            saveTick > 0 && lastSaved == snapshot() -> stringResource(R.string.journal_saved)
+            else -> ""
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.3f
+            Column {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { requestClose() }) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.journal_back)
+                        )
+                    }
+                    if (compact) {
+                        Spacer(Modifier.weight(1f))
                     } else {
-                        stringResource(R.string.journal_pin)
-                    },
-                    tint = if (pinned) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (currentId != null) {
-                IconButton(onClick = {
-                    deleteError = null
-                    showDelete = true
-                }) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.journal_delete_a11y),
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                        Text(saveStatus, style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    }
+                    IconButton(onClick = { pinned = !pinned }) {
+                        Icon(
+                            if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (pinned) {
+                                stringResource(R.string.journal_unpin)
+                            } else {
+                                stringResource(R.string.journal_pin)
+                            },
+                            tint = if (pinned) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (currentId != null) {
+                        IconButton(onClick = {
+                            deleteError = null
+                            showDelete = true
+                        }) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = stringResource(R.string.journal_delete_a11y),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    TextButton(onClick = { requestClose() }) {
+                        Text(stringResource(R.string.journal_done))
+                    }
                 }
-            }
-            TextButton(onClick = { requestClose() }) {
-                Text(stringResource(R.string.journal_done))
+                if (compact && saveStatus.isNotEmpty()) {
+                    Text(saveStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
 
@@ -414,7 +425,7 @@ fun JournalEditorScreen(
                             Text(
                                 stringResource(R.string.journal_title_placeholder),
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                                    fontFamily = FontFamily.Serif,
                                     fontWeight = FontWeight.SemiBold
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

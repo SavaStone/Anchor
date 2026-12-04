@@ -1,5 +1,10 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.contentColorFor
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
@@ -66,7 +71,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -151,6 +155,25 @@ fun OporaCard(
 }
 
 @Composable
+internal fun AdaptiveHeading(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.copy(color = color),
+        maxLines = if (text.any { it.isWhitespace() }) 3 else 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = MaterialTheme.typography.bodyLarge.fontSize,
+            maxFontSize = style.fontSize
+        )
+    )
+}
+
+@Composable
 fun ScreenTitle(
     title: String,
     modifier: Modifier = Modifier,
@@ -185,7 +208,7 @@ fun ScreenTitle(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(
+                    AdaptiveHeading(
                         text = title,
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -256,12 +279,14 @@ fun DateChip(
             )
             Spacer(Modifier.width(OporaSpacing.s))
             Text(dateLabel, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(OporaSpacing.s))
-            Text(
-                stringResource(R.string.action_edit),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            if (LocalDensity.current.fontScale < 1.3f) {
+                Spacer(Modifier.width(OporaSpacing.s))
+                Text(
+                    stringResource(R.string.action_edit),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
@@ -449,7 +474,8 @@ fun MoodFace(
 @Composable
 fun MoodDot(level: Int?, size: Dp = 8.dp, modifier: Modifier = Modifier) {
     val color = if (level == null) MaterialTheme.colorScheme.outlineVariant else moodColor(level)
-    Box(modifier.size(size).clip(CircleShape).background(color))
+    Box(modifier.size(size).clip(CircleShape).background(color)
+        .border(1.dp, LocalContentColor.current.copy(alpha = 0.65f), CircleShape))
 }
 
 @Composable
@@ -554,7 +580,7 @@ fun Pill(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    contentColor: Color = contentColorFor(color),
     icon: ImageVector? = null
 ) {
     Surface(modifier, shape = CircleShape, color = color) {
@@ -935,15 +961,14 @@ fun ConfirmDialog(
 @Composable
 fun OporaSnackbarHost(
     hostState: SnackbarHostState,
-    modifier: Modifier = Modifier,
-    aboveFab: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     SnackbarHost(
         hostState = hostState,
         modifier = modifier.padding(
             start = OporaSpacing.l,
             end = OporaSpacing.l,
-            bottom = if (aboveFab) OporaSpacing.fabClearance else OporaSpacing.l
+            bottom = OporaSpacing.l
         )
     )
 }
@@ -1224,6 +1249,32 @@ fun BigActionCard(
  * до иконки при прокрутке. Появление анимировано, чтобы кнопка не «прыгала»
  * на уже отрисованный экран.
  */
+@Composable
+internal fun ActionPane(
+    leftHanded: Boolean,
+    modifier: Modifier = Modifier,
+    action: @Composable (compact: Boolean) -> Unit,
+    content: @Composable BoxScope.() -> Unit
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxHeight < 320.dp && maxWidth >= 420.dp) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+                if (leftHanded) Box(Modifier.padding(8.dp)) { action(true) }
+                Box(Modifier.weight(1f).fillMaxHeight(), content = content)
+                if (!leftHanded) Box(Modifier.padding(8.dp)) { action(true) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().weight(1f), content = content)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = OporaSpacing.l, vertical = 4.dp),
+                    horizontalArrangement = if (leftHanded) Arrangement.Start else Arrangement.End
+                ) { action(false) }
+            }
+        }
+    }
+}
+
 @Composable
 fun PrimaryFab(
     text: String,

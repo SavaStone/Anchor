@@ -292,7 +292,7 @@ fun MoreScreen(
                             Text(
                                 stringResource(R.string.more_name_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }

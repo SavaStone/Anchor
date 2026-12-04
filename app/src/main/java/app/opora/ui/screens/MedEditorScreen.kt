@@ -102,7 +102,7 @@ import app.opora.notifications.MedicationAlarms
 import app.opora.ui.LocalAppContainer
 import app.opora.ui.components.ConfirmDialog
 import app.opora.ui.components.ImeBackHandler
-import app.opora.ui.components.ImeAwareBox
+import androidx.compose.foundation.layout.imePadding
 import app.opora.ui.components.OporaCard
 import app.opora.ui.theme.OporaIconSize
 import app.opora.ui.theme.OporaSpacing
@@ -431,638 +431,628 @@ fun MedEditorScreen(
         stockIssue == null
 
     val largeFont = LocalDensity.current.fontScale >= 1.5f
-    ImeAwareBox {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = OporaSpacing.screenGutter,
-            end = OporaSpacing.screenGutter,
-            top = OporaSpacing.screenTop,
-            bottom = OporaSpacing.editorBottomClearance
-        ),
-        verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
-    ) {
-        item {
-            ScreenTitle(
-                title = when {
-                    largeFont -> stringResource(R.string.med_editor_title_short)
-                    medId == null -> stringResource(R.string.med_editor_title_new)
-                    else -> stringResource(R.string.med_editor_title_edit)
-                },
-                subtitle = when {
-                    largeFont && medId == null -> stringResource(R.string.med_editor_subtitle_new_short)
-                    largeFont -> stringResource(R.string.med_editor_subtitle_schedule_short)
-                    else -> stringResource(R.string.med_editor_subtitle)
-                },
-                onBack = { requestClose() },
-                actions = {
-                    if (medId != null) {
-                        IconButton(
-                            onClick = { showDelete = true },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.med_editor_delete_a11y)
-                            )
-                        }
-                    }
-                }
-            )
-        }
-
-        item {
-            OporaCard {
-                Column(verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)) {
-                    SectionHeader(stringResource(R.string.med_editor_section_main))
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it; error = null },
-                        label = { Text(stringResource(R.string.med_editor_name_label)) },
-                        placeholder = { Text(stringResource(R.string.med_editor_name_hint)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = dosage,
-                        onValueChange = { dosage = it },
-                        label = { Text(stringResource(R.string.med_editor_dosage_label)) },
-                        placeholder = { Text(stringResource(R.string.med_editor_dosage_hint)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = formExpanded,
-                        onExpandedChange = { formExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = FORMS.firstOrNull { it.first == form }?.second
-                                ?.let { stringResource(it) }
-                                ?: stringResource(R.string.med_editor_form_other),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.med_editor_form_label)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(formExpanded)
-                            },
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = formExpanded,
-                            onDismissRequest = { formExpanded = false }
-                        ) {
-                            FORMS.forEach { (key, labelRes) ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(labelRes)) },
-                                    onClick = { form = key; formExpanded = false }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = OporaSpacing.screenGutter,
+                end = OporaSpacing.screenGutter,
+                top = OporaSpacing.screenTop,
+                bottom = OporaSpacing.screenBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
+        ) {
+            item {
+                ScreenTitle(
+                    title = when {
+                        largeFont -> stringResource(R.string.med_editor_title_short)
+                        medId == null -> stringResource(R.string.med_editor_title_new)
+                        else -> stringResource(R.string.med_editor_title_edit)
+                    },
+                    subtitle = when {
+                        largeFont && medId == null -> stringResource(R.string.med_editor_subtitle_new_short)
+                        largeFont -> stringResource(R.string.med_editor_subtitle_schedule_short)
+                        else -> stringResource(R.string.med_editor_subtitle)
+                    },
+                    onBack = { requestClose() },
+                    actions = {
+                        if (medId != null) {
+                            IconButton(
+                                onClick = { showDelete = true },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    contentDescription = stringResource(R.string.med_editor_delete_a11y)
                                 )
                             }
                         }
                     }
-                    Text(
-                        stringResource(R.string.med_editor_color),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    val swatches = MedicationSwatches
-                    Column(verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)) {
-                        swatches.chunked(5).forEach { rowSwatches ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(OporaSpacing.xs)) {
-                                rowSwatches.forEach { swatch ->
-                                    val selected = color == swatch.value
-                                    val swatchLabel = stringResource(swatch.labelRes)
+                )
+            }
+
+            item {
+                OporaCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)) {
+                        SectionHeader(stringResource(R.string.med_editor_section_main))
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it; error = null },
+                            label = { Text(stringResource(R.string.med_editor_name_label)) },
+                            placeholder = { Text(stringResource(R.string.med_editor_name_hint)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = dosage,
+                            onValueChange = { dosage = it },
+                            label = { Text(stringResource(R.string.med_editor_dosage_label)) },
+                            placeholder = { Text(stringResource(R.string.med_editor_dosage_hint)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ExposedDropdownMenuBox(
+                            expanded = formExpanded,
+                            onExpandedChange = { formExpanded = it }
+                        ) {
+                            OutlinedTextField(
+                                value = FORMS.firstOrNull { it.first == form }?.second
+                                    ?.let { stringResource(it) }
+                                    ?: stringResource(R.string.med_editor_form_other),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.med_editor_form_label)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(formExpanded)
+                                },
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = formExpanded,
+                                onDismissRequest = { formExpanded = false }
+                            ) {
+                                FORMS.forEach { (key, labelRes) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(labelRes)) },
+                                        onClick = { form = key; formExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.med_editor_color),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OporaSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)) {
+                            MedicationSwatches.forEach { swatch ->
+                                val selected = color == swatch.value
+                                val swatchLabel = stringResource(swatch.labelRes)
+                                Box(
+                                    Modifier
+                                        .size(48.dp)
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = { color = swatch.value }
+                                        )
+                                        .semantics { contentDescription = swatchLabel },
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Box(
                                         Modifier
-                                            .size(48.dp)
-                                            .selectable(
-                                                selected = selected,
-                                                role = Role.RadioButton,
-                                                onClick = { color = swatch.value }
-                                            )
-                                            .semantics { contentDescription = swatchLabel },
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(swatch.value))
+                                            .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(swatch.value))
-                                                .border(
-                                                    width = if (selected) 3.dp else 0.dp,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    shape = CircleShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (selected) {
-                                                Icon(
-                                                    Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    tint = medicationOnColor(swatch.value),
-                                                    modifier = Modifier.size(OporaIconSize.inline)
-                                                )
+                                        if (selected) {
+                                            Icon(
+                                                Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                tint = medicationOnColor(swatch.value),
+                                                modifier = Modifier.size(OporaIconSize.inline)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(OporaSpacing.s))
+                        OutlinedTextField(
+                            value = purpose,
+                            onValueChange = { purpose = it },
+                            label = { Text(stringResource(R.string.med_editor_purpose_label)) },
+                            placeholder = { Text(stringResource(R.string.med_editor_purpose_hint)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = prescriber,
+                            onValueChange = { prescriber = it },
+                            label = { Text(stringResource(R.string.med_editor_prescriber_label)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            item {
+                OporaCard {
+                    Column {
+                        SectionHeader(stringResource(R.string.med_editor_section_schedule))
+                        Spacer(Modifier.height(8.dp))
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.4f) 1 else 2
+                            val choices = listOf(
+                                Triple("daily", R.string.meds_schedule_daily, Icons.Outlined.Today),
+                                Triple("weekly", R.string.schedule_weekdays, Icons.Outlined.CalendarMonth),
+                                Triple("interval", R.string.schedule_interval_days, Icons.Outlined.Repeat),
+                                Triple("as_needed", R.string.meds_schedule_as_needed, Icons.Outlined.Medication)
+                            )
+                            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                choices.chunked(columns).forEach { choicesInRow ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        choicesInRow.forEach { (key, labelRes, icon) ->
+                                            val chosen = scheduleType == key
+                                            val colors = MaterialTheme.colorScheme
+                                            val fill by animateColorAsState(
+                                                if (chosen) colors.primary else colors.surfaceContainerHigh, label = "schedule"
+                                            )
+                                            val ink = if (chosen) colors.onPrimary else colors.onSurface
+                                            Row(
+                                                Modifier.weight(1f)
+                                                    .clip(RoundedCornerShape(if (chosen) 24.dp else 12.dp))
+                                                    .background(fill)
+                                                    .selectable(chosen, role = Role.RadioButton) { scheduleType = key }
+                                                    .heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(icon, null, modifier = Modifier.size(20.dp), tint = ink)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = ink)
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    Spacer(Modifier.height(OporaSpacing.s))
-                    OutlinedTextField(
-                        value = purpose,
-                        onValueChange = { purpose = it },
-                        label = { Text(stringResource(R.string.med_editor_purpose_label)) },
-                        placeholder = { Text(stringResource(R.string.med_editor_purpose_hint)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = prescriber,
-                        onValueChange = { prescriber = it },
-                        label = { Text(stringResource(R.string.med_editor_prescriber_label)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
+                        Spacer(Modifier.height(OporaSpacing.s))
 
-        item {
-            OporaCard {
-                Column {
-                    SectionHeader(stringResource(R.string.med_editor_section_schedule))
-                    Spacer(Modifier.height(8.dp))
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.4f) 1 else 2
-                        val choices = listOf(
-                            Triple("daily", R.string.meds_schedule_daily, Icons.Outlined.Today),
-                            Triple("weekly", R.string.schedule_weekdays, Icons.Outlined.CalendarMonth),
-                            Triple("interval", R.string.schedule_interval_days, Icons.Outlined.Repeat),
-                            Triple("as_needed", R.string.meds_schedule_as_needed, Icons.Outlined.Medication)
-                        )
-                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            choices.chunked(columns).forEach { choicesInRow ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    choicesInRow.forEach { (key, labelRes, icon) ->
-                                        val chosen = scheduleType == key
-                                        val colors = MaterialTheme.colorScheme
-                                        val fill by animateColorAsState(
-                                            if (chosen) colors.primary else colors.surfaceContainerHigh, label = "schedule"
-                                        )
-                                        val ink = if (chosen) colors.onPrimary else colors.onSurface
-                                        Row(
-                                            Modifier.weight(1f)
-                                                .clip(RoundedCornerShape(if (chosen) 24.dp else 12.dp))
-                                                .background(fill)
-                                                .selectable(chosen, role = Role.RadioButton) { scheduleType = key }
-                                                .heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(icon, null, modifier = Modifier.size(20.dp), tint = ink)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = ink)
+                        if (scheduleType == "weekly") {
+                            Text(
+                                stringResource(R.string.schedule_weekdays_label),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                (1..7).forEach { day ->
+                                    FilterChip(
+                                        selected = day in weekdays,
+                                        onClick = {
+                                            weekdays = if (day in weekdays) weekdays - day else weekdays + day
+                                        },
+                                        label = {
+                                            Text(weekdayShort(DayOfWeek.of(day), context))
                                         }
-                                    }
+                                    )
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
                         }
-                    }
-                    Spacer(Modifier.height(OporaSpacing.s))
 
-                    if (scheduleType == "weekly") {
-                        Text(
-                            stringResource(R.string.schedule_weekdays_label),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            (1..7).forEach { day ->
-                                FilterChip(
-                                    selected = day in weekdays,
+                        if (scheduleType == "interval") {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.schedule_interval),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
                                     onClick = {
-                                        weekdays = if (day in weekdays) weekdays - day else weekdays + day
+                                        intervalDays = (intervalDays - 1).coerceAtLeast(MIN_INTERVAL_DAYS)
                                     },
-                                    label = {
-                                        Text(weekdayShort(DayOfWeek.of(day), context))
-                                    }
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    if (scheduleType == "interval") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.schedule_interval),
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = {
-                                    intervalDays = (intervalDays - 1).coerceAtLeast(MIN_INTERVAL_DAYS)
-                                },
-                                enabled = intervalDays > MIN_INTERVAL_DAYS
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Remove,
-                                    contentDescription = stringResource(R.string.schedule_interval_dec)
-                                )
-                            }
-                            Text(
-                                pluralStringResource(
-                                    R.plurals.duration_days,
-                                    intervalDays,
-                                    intervalDays
-                                ),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            IconButton(
-                                onClick = {
-                                    intervalDays = (intervalDays + 1).coerceAtMost(MAX_INTERVAL_DAYS)
-                                },
-                                enabled = intervalDays < MAX_INTERVAL_DAYS
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = stringResource(R.string.schedule_interval_inc)
-                                )
-                            }
-                        }
-                        Text(
-                            stringResource(R.string.schedule_interval_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (scheduleType != "as_needed") {
-                        Spacer(Modifier.height(OporaSpacing.s))
-                        Text(
-                            stringResource(R.string.schedule_times_label),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(Modifier.height(OporaSpacing.s))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
-                            verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
-                        ) {
-                            times.forEach { time ->
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                    enabled = intervalDays > MIN_INTERVAL_DAYS
                                 ) {
-                                    Row(
-                                        Modifier.padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Schedule,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(OporaIconSize.compact)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(time, style = MaterialTheme.typography.labelLarge)
-                                        IconButton(
-                                            onClick = { times.remove(time) },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.Close,
-                                                contentDescription = stringResource(
-                                                    R.string.schedule_remove_time,
-                                                    time
-                                                ),
-                                                modifier = Modifier.size(OporaIconSize.compact)
-                                            )
-                                        }
-                                    }
+                                    Icon(
+                                        Icons.Outlined.Remove,
+                                        contentDescription = stringResource(R.string.schedule_interval_dec)
+                                    )
                                 }
-                            }
-                            AssistChip(
-                                onClick = {
-                                    val (h, m) = times.lastOrNull()?.split(":")
-                                        ?.let { (it.getOrNull(0)?.toIntOrNull() ?: 9) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
-                                        ?: (9 to 0)
-                                    TimePickerDialog(context, { _, hour, minute ->
-                                        val value = LocalTime.of(hour, minute).hhmm()
-                                        if (value !in times) times.add(value)
-                                        times.sort()
-                                    }, h, m, true).show()
-                                },
-                                label = { Text(stringResource(R.string.schedule_add_time)) },
-                                leadingIcon = {
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.duration_days,
+                                        intervalDays,
+                                        intervalDays
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                IconButton(
+                                    onClick = {
+                                        intervalDays = (intervalDays + 1).coerceAtMost(MAX_INTERVAL_DAYS)
+                                    },
+                                    enabled = intervalDays < MAX_INTERVAL_DAYS
+                                ) {
                                     Icon(
                                         Icons.Outlined.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(OporaIconSize.inline)
+                                        contentDescription = stringResource(R.string.schedule_interval_inc)
                                     )
                                 }
-                            )
-                        }
-                        if (times.isEmpty()) {
+                            }
                             Text(
-                                stringResource(R.string.schedule_times_required),
+                                stringResource(R.string.schedule_interval_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    } else {
-                        Text(
-                            stringResource(R.string.schedule_prn_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
 
-                    Spacer(Modifier.height(12.dp))
-                    DateRow(
-                        label = stringResource(R.string.schedule_start),
-                        date = startDate,
-                        onClick = { showStartPicker = true }
-                    )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = hasEndDate,
-                                role = Role.Switch,
-                                onValueChange = { hasEndDate = it }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.schedule_has_end),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(checked = hasEndDate, onCheckedChange = null)
-                    }
-                    if (hasEndDate) {
-                        DateRow(
-                            label = stringResource(R.string.schedule_end),
-                            date = endDate,
-                            onClick = { showEndPicker = true }
-                        )
-                        if (!scheduleValid) {
-                            Spacer(Modifier.height(4.dp))
+                        if (scheduleType != "as_needed") {
+                            Spacer(Modifier.height(OporaSpacing.s))
                             Text(
-                                stringResource(R.string.schedule_end_before_start),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                stringResource(R.string.schedule_times_label),
+                                style = MaterialTheme.typography.labelLarge
                             )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            OporaCard {
-                Column {
-                    SectionHeader(
-                        stringResource(R.string.stock_section),
-                        subtitle = stringResource(R.string.stock_optional)
-                    )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = inventoryEnabled,
-                                role = Role.Switch,
-                                onValueChange = {
-                                    inventoryEnabled = it
-                                    inventoryTouched = true
+                            Spacer(Modifier.height(OporaSpacing.s))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
+                                verticalArrangement = Arrangement.spacedBy(OporaSpacing.s)
+                            ) {
+                                times.forEach { time ->
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Row(
+                                            Modifier.padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Schedule,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(OporaIconSize.compact)
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(time, style = MaterialTheme.typography.labelLarge)
+                                            IconButton(
+                                                onClick = { times.remove(time) },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.Close,
+                                                    contentDescription = stringResource(
+                                                        R.string.schedule_remove_time,
+                                                        time
+                                                    ),
+                                                    modifier = Modifier.size(OporaIconSize.compact)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.stock_track),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(checked = inventoryEnabled, onCheckedChange = null)
-                    }
-                    if (inventoryEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s)) {
-                            OutlinedTextField(
-                                value = inventoryCount,
-                                onValueChange = {
-                                    inventoryCount = amountInput(it)
-                                    inventoryTouched = true
-                                },
-                                label = { Text(stringResource(R.string.stock_remaining)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = refillThreshold,
-                                onValueChange = { refillThreshold = amountInput(it) },
-                                label = { Text(stringResource(R.string.stock_threshold)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        if (stockIssue != null) {
-                            Text(
-                                stockIssue,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                                AssistChip(
+                                    onClick = {
+                                        val (h, m) = times.lastOrNull()?.split(":")
+                                            ?.let { (it.getOrNull(0)?.toIntOrNull() ?: 9) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
+                                            ?: (9 to 0)
+                                        TimePickerDialog(context, { _, hour, minute ->
+                                            val value = LocalTime.of(hour, minute).hhmm()
+                                            if (value !in times) times.add(value)
+                                            times.sort()
+                                        }, h, m, true).show()
+                                    },
+                                    label = { Text(stringResource(R.string.schedule_add_time)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Outlined.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(OporaIconSize.inline)
+                                        )
+                                    }
+                                )
+                            }
+                            if (times.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.schedule_times_required),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         } else {
                             Text(
-                                stringResource(
-                                    R.string.stock_dose_hint,
-                                    formatAmount(doseUnitsFor(dosage), locale),
-                                    formUnit(context, form)
+                                stringResource(R.string.schedule_prn_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        DateRow(
+                            label = stringResource(R.string.schedule_start),
+                            date = startDate,
+                            onClick = { showStartPicker = true }
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = hasEndDate,
+                                    role = Role.Switch,
+                                    onValueChange = { hasEndDate = it }
                                 ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(R.string.schedule_has_end),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
                             )
+                            Switch(checked = hasEndDate, onCheckedChange = null)
+                        }
+                        if (hasEndDate) {
+                            DateRow(
+                                label = stringResource(R.string.schedule_end),
+                                date = endDate,
+                                onClick = { showEndPicker = true }
+                            )
+                            if (!scheduleValid) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.schedule_end_before_start),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            OporaCard {
-                Column {
-                    SectionHeader(stringResource(R.string.med_editor_notes_title))
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        placeholder = { Text(stringResource(R.string.med_editor_notes_hint)) },
-                        minLines = 3,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics {
-                                contentDescription =
-                                    context.getString(R.string.med_editor_notes_a11y)
+            item {
+                OporaCard {
+                    Column {
+                        SectionHeader(
+                            stringResource(R.string.stock_section),
+                            subtitle = stringResource(R.string.stock_optional)
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = inventoryEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = {
+                                        inventoryEnabled = it
+                                        inventoryTouched = true
+                                    }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(R.string.stock_track),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(checked = inventoryEnabled, onCheckedChange = null)
+                        }
+                        if (inventoryEnabled) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s)) {
+                                OutlinedTextField(
+                                    value = inventoryCount,
+                                    onValueChange = {
+                                        inventoryCount = amountInput(it)
+                                        inventoryTouched = true
+                                    },
+                                    label = { Text(stringResource(R.string.stock_remaining)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.large,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = refillThreshold,
+                                    onValueChange = { refillThreshold = amountInput(it) },
+                                    label = { Text(stringResource(R.string.stock_threshold)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.large,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(Modifier.padding(vertical = OporaSpacing.s))
-                    val stoppedAt = existing?.discontinuedAt
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = active,
-                                role = Role.Switch,
-                                onValueChange = {
-                                    activeTouched = true
-                                    active = it
+                            Spacer(Modifier.height(4.dp))
+                            if (stockIssue != null) {
+                                Text(
+                                    stockIssue,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            } else {
+                                Text(
+                                    stringResource(
+                                        R.string.stock_dose_hint,
+                                        formatAmount(doseUnitsFor(dosage), locale),
+                                        formUnit(context, form)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                OporaCard {
+                    Column {
+                        SectionHeader(stringResource(R.string.med_editor_notes_title))
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            placeholder = { Text(stringResource(R.string.med_editor_notes_hint)) },
+                            minLines = 3,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    contentDescription =
+                                        context.getString(R.string.med_editor_notes_a11y)
                                 }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                when {
-                                    !active && stoppedAt != null ->
-                                        stringResource(R.string.med_editor_status_stopped)
-                                    !active -> stringResource(R.string.med_editor_status_paused)
-                                    else -> stringResource(R.string.med_editor_status_active)
-                                },
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            val courseOver = active && hasEndDate && endDate.isBefore(LocalDate.now())
-                            Text(
-                                when {
-                                    active && courseOver -> stringResource(
-                                        R.string.med_editor_course_over,
-                                        endDate.weekdayDate(locale)
-                                    )
-                                    active -> stringResource(R.string.med_editor_reminders_on)
-                                    stoppedAt != null -> stringResource(
-                                        R.string.med_editor_stopped_body,
-                                        discontinuedDateLabel(stoppedAt, locale = locale)
-                                    )
-                                    else -> stringResource(R.string.med_editor_reminders_off)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        HorizontalDivider(Modifier.padding(vertical = OporaSpacing.s))
+                        val stoppedAt = existing?.discontinuedAt
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = active,
+                                    role = Role.Switch,
+                                    onValueChange = {
+                                        activeTouched = true
+                                        active = it
+                                    }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    when {
+                                        !active && stoppedAt != null ->
+                                            stringResource(R.string.med_editor_status_stopped)
+                                        !active -> stringResource(R.string.med_editor_status_paused)
+                                        else -> stringResource(R.string.med_editor_status_active)
+                                    },
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                val courseOver = active && hasEndDate && endDate.isBefore(LocalDate.now())
+                                Text(
+                                    when {
+                                        active && courseOver -> stringResource(
+                                            R.string.med_editor_course_over,
+                                            endDate.weekdayDate(locale)
+                                        )
+                                        active -> stringResource(R.string.med_editor_reminders_on)
+                                        stoppedAt != null -> stringResource(
+                                            R.string.med_editor_stopped_body,
+                                            discontinuedDateLabel(stoppedAt, locale = locale)
+                                        )
+                                        else -> stringResource(R.string.med_editor_reminders_off)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = active, onCheckedChange = null)
                         }
-                        Switch(checked = active, onCheckedChange = null)
                     }
                 }
             }
+
         }
 
-    }
-
-    // Сохранение всегда под рукой: форма длинная, а «Сохранить» в конце
-    // списка не видно на первом экране.
-    Surface(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth(),
-        tonalElevation = 3.dp,
-        shadowElevation = 8.dp
-    ) {
-        Column(Modifier.padding(horizontal = OporaSpacing.l, vertical = OporaSpacing.m)) {
-            if (error != null) {
-                Text(
-                    error!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(OporaSpacing.s))
-            }
-            Button(
-                onClick = {
-                    if (saving) return@Button
-                    if (!canSave) {
-                        error = when {
-                            name.isBlank() -> context.getString(R.string.med_editor_error_name)
-                            scheduleType != "as_needed" && times.isEmpty() ->
-                                context.getString(R.string.med_editor_error_time)
-                            scheduleType == "weekly" && weekdays.isEmpty() ->
-                                context.getString(R.string.med_editor_error_weekday)
-                            !scheduleValid -> context.getString(R.string.med_editor_error_dates)
-                            stockIssue != null -> stockIssue
-                            else -> context.getString(R.string.med_editor_error_check)
-                        }
-                        return@Button
-                    }
-                    error = null
-                    saving = true
-                    val now = System.currentTimeMillis()
-                    // Сохраняем поверх загруженной записи: поля, которых нет
-                    // в форме (дата и причина прекращения), не должны теряться
-                    // при обычном редактировании заметки.
-                    val med = (existing ?: MedicationEntity(
-                        id = medEntityId,
-                        name = name.trim(),
-                        startDate = startDate.toEpochDay()
-                    )).copy(
-                        id = medEntityId,
-                        name = name.trim(),
-                        dosage = dosage.trim(),
-                        form = form,
-                        color = color,
-                        purpose = purpose.trim(),
-                        prescriber = prescriber.trim(),
-                        notes = notes.trim(),
-                        scheduleType = scheduleType,
-                        timesCsv = times.sorted().joinToString(","),
-                        weekdaysCsv = weekdays.sorted().joinToString(","),
-                        intervalDays = intervalDays.coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS),
-                        startDate = startDate.toEpochDay(),
-                        endDate = if (hasEndDate) endDate.toEpochDay() else null,
-                        inventoryCount = if (inventoryEnabled) parseAmount(inventoryCount) else null,
-                        refillThreshold = if (inventoryEnabled) parseAmount(refillThreshold) else null,
-                        active = active,
-                        createdAt = existing?.createdAt ?: now,
-                        updatedAt = now
+        // Сохранение всегда под рукой: форма длинная, а «Сохранить» в конце
+        // списка не видно на первом экране.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp
+        ) {
+            Column(Modifier.padding(horizontal = OporaSpacing.l, vertical = OporaSpacing.m)) {
+                if (error != null) {
+                    Text(
+                        error!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    scope.launch {
-                        runCatching {
-                            repository.saveMedication(
-                                med,
-                                expectedInventory = existing?.inventoryCount,
-                                inventoryEdited = inventoryTouched
-                            )
+                    Spacer(Modifier.height(OporaSpacing.s))
+                }
+                Button(
+                    onClick = {
+                        if (saving) return@Button
+                        if (!canSave) {
+                            error = when {
+                                name.isBlank() -> context.getString(R.string.med_editor_error_name)
+                                scheduleType != "as_needed" && times.isEmpty() ->
+                                    context.getString(R.string.med_editor_error_time)
+                                scheduleType == "weekly" && weekdays.isEmpty() ->
+                                    context.getString(R.string.med_editor_error_weekday)
+                                !scheduleValid -> context.getString(R.string.med_editor_error_dates)
+                                stockIssue != null -> stockIssue
+                                else -> context.getString(R.string.med_editor_error_check)
+                            }
+                            return@Button
                         }
-                            .onSuccess {
-                                saving = false
-                                onClose()
+                        error = null
+                        saving = true
+                        val now = System.currentTimeMillis()
+                        // Сохраняем поверх загруженной записи: поля, которых нет
+                        // в форме (дата и причина прекращения), не должны теряться
+                        // при обычном редактировании заметки.
+                        val med = (existing ?: MedicationEntity(
+                            id = medEntityId,
+                            name = name.trim(),
+                            startDate = startDate.toEpochDay()
+                        )).copy(
+                            id = medEntityId,
+                            name = name.trim(),
+                            dosage = dosage.trim(),
+                            form = form,
+                            color = color,
+                            purpose = purpose.trim(),
+                            prescriber = prescriber.trim(),
+                            notes = notes.trim(),
+                            scheduleType = scheduleType,
+                            timesCsv = times.sorted().joinToString(","),
+                            weekdaysCsv = weekdays.sorted().joinToString(","),
+                            intervalDays = intervalDays.coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS),
+                            startDate = startDate.toEpochDay(),
+                            endDate = if (hasEndDate) endDate.toEpochDay() else null,
+                            inventoryCount = if (inventoryEnabled) parseAmount(inventoryCount) else null,
+                            refillThreshold = if (inventoryEnabled) parseAmount(refillThreshold) else null,
+                            active = active,
+                            createdAt = existing?.createdAt ?: now,
+                            updatedAt = now
+                        )
+                        scope.launch {
+                            runCatching {
+                                repository.saveMedication(
+                                    med,
+                                    expectedInventory = existing?.inventoryCount,
+                                    inventoryEdited = inventoryTouched
+                                )
                             }
-                            .onFailure { failure ->
-                                saving = false
-                                error = context.getString(R.string.med_editor_save_error)
-                            }
-                    }
-                },
-                // Ошибку объясняем по нажатию: выключенная кнопка молчит,
-                // а подсказки уже написаны в обработчике ниже.
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Text(
-                    if (saving) stringResource(R.string.med_editor_saving)
-                    else stringResource(R.string.med_editor_save),
-                    fontWeight = FontWeight.SemiBold
-                )
+                                .onSuccess {
+                                    saving = false
+                                    onClose()
+                                }
+                                .onFailure { failure ->
+                                    saving = false
+                                    error = context.getString(R.string.med_editor_save_error)
+                                }
+                        }
+                    },
+                    // Ошибку объясняем по нажатию: выключенная кнопка молчит,
+                    // а подсказки уже написаны в обработчике ниже.
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text(
+                        if (saving) stringResource(R.string.med_editor_saving)
+                        else stringResource(R.string.med_editor_save),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
-    }
     }
 }
 

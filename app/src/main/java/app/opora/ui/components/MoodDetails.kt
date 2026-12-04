@@ -1,5 +1,7 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -102,7 +104,7 @@ internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().selectableGroup(),
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 MOOD_LEVELS.forEach { level ->
@@ -117,7 +119,7 @@ internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
                     )
                     val ink = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Column(
-                        Modifier.weight(weight)
+                        Modifier.weight(weight).fillMaxHeight()
                             .clip(RoundedCornerShape(if (selected) 26.dp else 15.dp))
                             .background(fill)
                             .selectable(selected, role = Role.RadioButton) { onSelect(level.value) }
@@ -149,7 +151,7 @@ private fun MoodScaleRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
             .heightIn(min = 56.dp)
             .selectable(
                 selected = selected,
@@ -168,7 +170,7 @@ private fun MoodScaleRow(
         Text(
             label,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSurface
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

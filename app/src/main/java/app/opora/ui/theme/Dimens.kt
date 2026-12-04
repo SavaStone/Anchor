@@ -19,11 +19,6 @@ object OporaSpacing {
     val cardPadding = l
     val screenBottom = xl
 
-    /** Место под FAB, чтобы последняя карточка не уходила под кнопку. */
-    val fabClearance = 112.dp
-
-    /** Место под нижней панелью сохранения в редакторах. */
-    val editorBottomClearance = 128.dp
 }
 
 /** Одинаковые размеры иконок в одинаковых ролях. */

@@ -1,11 +1,16 @@
 package app.opora.ui.screens
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
+import app.opora.ui.components.AdaptiveHeading
+import androidx.compose.material3.Surface
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.platform.LocalDensity
 import app.opora.ui.components.EmptyState
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import app.opora.ui.components.MoodFace
 import app.opora.domain.moodLevel
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,7 +68,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -326,7 +330,7 @@ fun TodayScreen(
                                             Text(
                                                 appointmentSubtitle(appointment.startsAt, appointment.place, days),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f)
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer
                                             )
                                         }
                                         Icon(
@@ -352,7 +356,8 @@ fun TodayScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.journal_new_short))
                                     }
-                                    TextButton(onClick = onOpenJournal) { Text(stringResource(R.string.journal_title)) }
+                                    TextButton(onClick = onOpenJournal, colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer)) { Text(stringResource(R.string.journal_title)) }
                                 }
                             }
                         }
@@ -377,7 +382,7 @@ private fun HeaderDate(
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
         Text(date.weekdayDate(locale), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.displaySmall,
+        AdaptiveHeading(stringResource(R.string.tab_today), style = MaterialTheme.typography.displaySmall,
             modifier = Modifier.semantics { heading() })
     }
 }
@@ -415,26 +420,28 @@ private fun MoodCheckInCard(
     val current = mood?.mood
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        if (current == null) colors.secondaryContainer else colors.primaryContainer, label = "checkIn"
-    )
+    val background = if (current == null) colors.secondaryContainer else colors.primaryContainer
+    val ink = if (current == null) colors.onSecondaryContainer else colors.onPrimaryContainer
     OporaCard(color = background, contentPadding = 16.dp) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.home_block_mood), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
+                    AdaptiveHeading(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
                         style = MaterialTheme.typography.headlineMedium)
                 }
-                if (current != null) {
+                if (current != null && LocalDensity.current.fontScale < 1.3f) {
                     Spacer(Modifier.width(10.dp))
-                    MoodFace(current, selected = false, size = 66.dp)
+                    Surface(shape = CircleShape, color = colors.surface) {
+                        Box(Modifier.padding(5.dp)) { MoodFace(current, selected = false, size = 56.dp) }
+                    }
                 }
             }
             Spacer(Modifier.height(18.dp))
             MoodScaleOptions(current, onSelect)
-            TextButton(onClick = onDetails, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = onDetails, modifier = Modifier.align(Alignment.End),
+                colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
                 Text(stringResource(if (current == null) R.string.today_add_details else R.string.today_details))
                 Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(18.dp))
             }
@@ -452,7 +459,7 @@ private fun MoodCheckInCard(
                 Text(
                     stats.orEmpty(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ink
                 )
             }
         }
@@ -513,57 +520,71 @@ fun DoseRow(
         else -> if (overdue) MaterialTheme.colorScheme.error
         else MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // Время — ведущая подпись, название и статус — один блок, который может
-    // переноситься. Высота не фиксируется, поэтому при крупном шрифте время
-    // остаётся рядом с названием, а не отрывается от него.
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            dose.scheduledTime,
-            style = MaterialTheme.typography.titleSmall,
-            color = statusColor,
-            maxLines = 1,
-            modifier = Modifier.padding(end = 8.dp)
-                .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 8.dp, vertical = 7.dp)
-        )
-        Column(Modifier.weight(1f)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        val time: @Composable () -> Unit = {
             Text(
-                dose.medicationName,
+                dose.scheduledTime,
                 style = MaterialTheme.typography.titleSmall,
-                textDecoration = if (dose.status == "taken") TextDecoration.LineThrough else null,
-                color = if (dose.status == "taken") MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                doseLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = statusColor
+                color = statusColor,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 8.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(horizontal = 8.dp, vertical = 7.dp)
             )
         }
-        DoseStatusAction(
-            dose = dose,
-            onTake = onTake,
-            onUndo = onUndo,
-            interactive = medication?.active == true
-        )
-        DoseOverflowButton(
-            dose = dose,
-            onSkip = onSkip,
-            onUndo = onUndo,
-            onEditTime = onEditTime,
-            onDelete = onDelete,
-            onOpenMedication = onOpenMedication,
-            medication = medication,
-            onPause = onPause,
-            onResume = onResume,
-            onDiscontinue = onDiscontinue,
-            onDeleteMedication = onDeleteMedication
-        )
+        val identity: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
+                Text(
+                    dose.medicationName,
+                    style = MaterialTheme.typography.titleSmall,
+                    textDecoration = if (dose.status == "taken") TextDecoration.LineThrough else null,
+                    color = if (dose.status == "taken") MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    doseLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColor
+                )
+            }
+        }
+        val actions: @Composable RowScope.() -> Unit = {
+            DoseStatusAction(
+                dose = dose,
+                onTake = onTake,
+                onUndo = onUndo,
+                interactive = medication?.active == true
+            )
+            DoseOverflowButton(
+                dose = dose,
+                onSkip = onSkip,
+                onUndo = onUndo,
+                onEditTime = onEditTime,
+                onDelete = onDelete,
+                onOpenMedication = onOpenMedication,
+                medication = medication,
+                onPause = onPause,
+                onResume = onResume,
+                onDiscontinue = onDiscontinue,
+                onDeleteMedication = onDeleteMedication
+            )
+        }
+        if (maxWidth < 276.dp || LocalDensity.current.fontScale >= 1.3f) {
+            Column {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    time()
+                    Spacer(Modifier.weight(1f))
+                    actions()
+                }
+                identity(Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                time()
+                identity(Modifier.weight(1f))
+                actions()
+            }
+        }
     }
 }
 

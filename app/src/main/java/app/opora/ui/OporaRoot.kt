@@ -1,7 +1,11 @@
 package app.opora.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -183,35 +187,53 @@ fun OporaRoot(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (!wide && showBar) {
-                    Row(
+                    BoxWithConstraints(
                         Modifier.fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                             .clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .selectableGroup().padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            .padding(4.dp)
                     ) {
-                        visibleTabs.forEach { tab ->
-                            val active = route == tab.route
-                            val label = stringResource(tab.label)
-                            val colors = MaterialTheme.colorScheme
-                            val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainerHigh,
-                                label = "navigationColor")
-                            val width by animateFloatAsState(if (active && !largeFont) 1.3f else 1f, label = "navigationWidth")
-                            Column(
-                                Modifier.weight(width).clip(RoundedCornerShape(if (active) 24.dp else 12.dp))
-                                    .background(fill)
-                                    .selectable(active, role = Role.Tab) { if (!active) navigateTab(tab.route) }
-                                    .semantics { contentDescription = label }
-                                    .heightIn(min = 54.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                val ink = if (active) colors.onPrimary else colors.onSurfaceVariant
-                                Icon(if (active) tab.selectedIcon else tab.icon, null, tint = ink)
-                                if (!largeFont) {
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = ink,
-                                        modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val density = LocalDensity.current
+                        val measurer = rememberTextMeasurer()
+                        val labels = visibleTabs.map { stringResource(it.label) }
+                        val style = MaterialTheme.typography.labelSmall
+                        val labelWidths = labels.map { label ->
+                            with(density) { measurer.measure(label, style, softWrap = false).size.width.toDp() + 8.dp }
+                        }
+                        val available = maxWidth - 2.dp * (labels.size - 1)
+                        val selectedIndex = visibleTabs.indexOfFirst { it.route == route }
+                        val full = labelWidths.map { it.coerceAtLeast(48.dp) }
+                        val allLabelsFit = full.sumOf { it.value.toDouble() } <= available.value
+                        val selectedWidth = full.getOrNull(selectedIndex) ?: 48.dp
+                        val selectedLabelFits = selectedWidth + 48.dp * (labels.size - 1) <= available
+                        val weights = full.mapIndexed { index, width ->
+                            if (!largeFont && (allLabelsFit || index == selectedIndex && selectedLabelFits)) width.value else 48f
+                        }
+                        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            visibleTabs.forEachIndexed { index, tab ->
+                                val active = route == tab.route
+                                val label = labels[index]
+                                val colors = MaterialTheme.colorScheme
+                                val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainerHigh,
+                                    label = "navigationColor")
+                                val showLabel = !largeFont && (allLabelsFit || active && selectedLabelFits)
+                                Column(
+                                    Modifier.weight(weights[index])
+                                        .clip(RoundedCornerShape(if (active) 24.dp else 12.dp))
+                                        .background(fill)
+                                        .selectable(active, role = Role.Tab) { if (!active) navigateTab(tab.route) }
+                                        .semantics { contentDescription = label }
+                                        .heightIn(min = 54.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    val ink = if (active) colors.onPrimary else colors.onSurfaceVariant
+                                    Icon(if (active) tab.selectedIcon else tab.icon, null, tint = ink)
+                                    if (showLabel) {
+                                        Text(label, style = MaterialTheme.typography.labelSmall, color = ink,
+                                            modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
                         }
@@ -219,45 +241,48 @@ fun OporaRoot(
                 }
             }
         ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (wide && showBar) {
                     NavigationRail(
+                        modifier = Modifier.widthIn(min = if (largeFont) 80.dp else 96.dp),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         windowInsets = WindowInsets(0, 0, 0, 0)
                     ) {
-                        visibleTabs.forEach { tab ->
-                            val labelText = stringResource(tab.label)
-                            NavigationRailItem(
-                                colors = NavigationRailItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primary,
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary
-                                ),
-                                selected = route == tab.route,
-                                onClick = {
-                                    if (route != tab.route) {
-                                        navigateTab(tab.route)
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        if (route == tab.route) tab.selectedIcon else tab.icon,
-                                        contentDescription = if (largeFont) labelText else null
-                                    )
-                                },
-                                label = if (largeFont) {
-                                    null
-                                } else {
-                                    {
-                                        Text(
-                                            labelText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            softWrap = false
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            visibleTabs.forEach { tab ->
+                                val labelText = stringResource(tab.label)
+                                NavigationRailItem(
+                                    colors = NavigationRailItemDefaults.colors(
+                                        indicatorColor = MaterialTheme.colorScheme.primary,
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    selected = route == tab.route,
+                                    onClick = {
+                                        if (route != tab.route) {
+                                            navigateTab(tab.route)
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            if (route == tab.route) tab.selectedIcon else tab.icon,
+                                            contentDescription = if (largeFont) labelText else null
                                         )
+                                    },
+                                    label = if (largeFont) {
+                                        null
+                                    } else {
+                                        {
+                                            Text(
+                                                labelText,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                softWrap = true
+                                            )
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }

@@ -1,5 +1,9 @@
 package app.opora.ui.screens
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.heading
+import app.opora.ui.components.ActionPane
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +68,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -285,7 +288,14 @@ fun MedsScreen(
     }
 
 
-    Box(Modifier.fillMaxSize()) {
+    ActionPane(leftHanded, action = { compact ->
+        PrimaryFab(
+            text = stringResource(R.string.meds_fab_add),
+            contentDescription = stringResource(R.string.add_medication),
+            onClick = onAddMedication,
+            expanded = fabExpanded && !compact
+        )
+    }) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -293,7 +303,7 @@ fun MedsScreen(
                 start = OporaSpacing.screenGutter,
                 end = OporaSpacing.screenGutter,
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.fabClearance
+                bottom = OporaSpacing.screenBottom
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
@@ -348,7 +358,7 @@ fun MedsScreen(
                     med.active && stock != null && threshold != null && stock <= threshold
                 }
                 if (low.isNotEmpty()) {
-                    OporaCard(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)) {
+                    OporaCard(color = MaterialTheme.colorScheme.errorContainer) {
                         Column {
                             IconTextRow(
                                 icon = Icons.Rounded.WarningAmber,
@@ -357,7 +367,7 @@ fun MedsScreen(
                                 titleStyle = MaterialTheme.typography.titleSmall,
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 titleColor = MaterialTheme.colorScheme.onErrorContainer,
-                                subtitleColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                                subtitleColor = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Spacer(Modifier.height(OporaSpacing.s))
                             low.forEach { med ->
@@ -794,18 +804,9 @@ fun MedsScreen(
         }
         OporaSnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            aboveFab = true
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
-        PrimaryFab(
-            text = stringResource(R.string.meds_fab_add),
-            contentDescription = stringResource(R.string.add_medication),
-            onClick = onAddMedication,
-            expanded = fabExpanded,
-            modifier = Modifier
-                .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(OporaSpacing.l)
-        )
+
     }
 
     stopping?.let { med ->
@@ -977,78 +978,85 @@ private fun TodayDoseCard(
             else -> null
         }
     }
-    val statusColor = when (dose.status) {
-        "taken" -> MaterialTheme.colorScheme.primary
-        "skipped" -> MaterialTheme.colorScheme.outline
-        "missed" -> MaterialTheme.colorScheme.error
-        else -> if (overdue) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.onSurfaceVariant
-    }
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    val tile by animateColorAsState(
-        when (dose.status) {
-            "taken" -> scheme.secondaryContainer
-            "missed" -> scheme.errorContainer
-            else -> scheme.surfaceContainerHigh
-        }, label = "doseStatus"
-    )
-    OporaCard(color = tile, contentPadding = 0.dp) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val medColor = med?.color ?: dose.color
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(15.dp, 8.dp, 15.dp, 8.dp))
-                .background(Color(medColor)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Medication, null, modifier = Modifier.size(21.dp),
-                    tint = app.opora.ui.theme.medicationOnColor(medColor))
+    val tile = when (dose.status) {
+        "taken" -> scheme.secondaryContainer
+        "missed" -> scheme.errorContainer
+        else -> scheme.surfaceContainerHigh
+    }
+    val ink = when (dose.status) {
+        "taken" -> scheme.onSecondaryContainer
+        "missed" -> scheme.onErrorContainer
+        else -> scheme.onSurfaceVariant
+    }
+    val statusColor = if (overdue && dose.status == "pending") scheme.error else ink
+    OporaCard(color = tile, contentPadding = 8.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val identity: @Composable RowScope.() -> Unit = {
+                val medColor = med?.color ?: dose.color
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(15.dp, 8.dp, 15.dp, 8.dp))
+                    .background(Color(medColor)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Medication, null, modifier = Modifier.size(21.dp),
+                        tint = app.opora.ui.theme.medicationOnColor(medColor))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        dose.medicationName,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val dosage = dosageWithForm(context, dose.dosage, med?.form)
+                    if (dosage.isNotBlank()) {
+                        Spacer(Modifier.height(OporaSpacing.xs))
+                        Text(
+                            dosage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink
+                        )
+                    }
+                    if (statusText != null) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    dose.medicationName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+            val actions: @Composable RowScope.() -> Unit = {
+                DoseStatusAction(
+                    dose = dose,
+                    onTake = onTake,
+                    onUndo = onUndo,
+                    interactive = med?.active == true
                 )
-                val dosage = dosageWithForm(context, dose.dosage, med?.form)
-                if (dosage.isNotBlank()) {
-                    Spacer(Modifier.height(OporaSpacing.xs))
-                    Text(
-                        dosage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                DoseOverflowButton(
+                    dose = dose,
+                    onSkip = onSkip,
+                    onUndo = onUndo,
+                    onEditTime = onEditTime,
+                    onDelete = onDelete,
+                    onOpenMedication = onOpenMedication,
+                    medication = med,
+                    onPause = onPause,
+                    onResume = onResume,
+                    onDiscontinue = onDiscontinue,
+                    onDeleteMedication = onDeleteMedication
+                )
+            }
+            if (maxWidth < 276.dp || LocalDensity.current.fontScale >= 1.3f) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = identity)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = actions)
                 }
-                if (statusText != null) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        statusText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = statusColor
-                    )
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    identity()
+                    actions()
                 }
             }
-            DoseStatusAction(
-                dose = dose,
-                onTake = onTake,
-                onUndo = onUndo,
-                interactive = med?.active == true
-            )
-            DoseOverflowButton(
-                dose = dose,
-                onSkip = onSkip,
-                onUndo = onUndo,
-                onEditTime = onEditTime,
-                onDelete = onDelete,
-                onOpenMedication = onOpenMedication,
-                medication = med,
-                onPause = onPause,
-                onResume = onResume,
-                onDiscontinue = onDiscontinue,
-                onDeleteMedication = onDeleteMedication
-            )
         }
     }
 }
@@ -1267,10 +1275,11 @@ internal fun FlameStreakCard(
     var selected by remember { mutableStateOf<DoseDayState?>(null) }
     val locale = LocalConfiguration.current.locales[0]
     val windowDays = streak.days
-    OporaCard(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
+    OporaCard(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(stringResource(R.string.meds_streak_title), Modifier.weight(1f))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.meds_streak_title), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() })
                 if (streak.current > 0) {
                     Pill(
                         pluralStringResource(R.plurals.days, streak.current, streak.current),
@@ -1299,20 +1308,23 @@ internal fun FlameStreakCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(OporaSpacing.s))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
-            ) {
-                windowDays.forEach { day ->
-                    FlameDay(
-                        day = day,
-                        modifier = Modifier.minimumInteractiveComponentSize().width(48.dp),
-                        onClick = {
-                            if (day.burned || day.forgiven) selected = day
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val maxColumns = (maxWidth / 48.dp).toInt().coerceIn(1, 7)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    windowDays.chunked(7).forEach { week ->
+                        val rows = (week.size + maxColumns - 1) / maxColumns
+                        val columns = (week.size + rows - 1) / rows
+                        week.chunked(columns).forEach { days ->
+                            Row(Modifier.fillMaxWidth()) {
+                                days.forEach { day ->
+                                    FlameDay(day, Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                        if (day.burned || day.forgiven) selected = day
+                                    }
+                                }
+                                repeat(columns - days.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
-                    )
+                    }
                 }
             }
             Spacer(Modifier.height(OporaSpacing.s))

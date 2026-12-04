@@ -2,12 +2,20 @@
 
 package app.opora.ui.screens
 
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.LocalContentColor
+import app.opora.ui.components.ActionPane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -117,7 +124,14 @@ fun JournalScreen(
     }
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
 
-    Box(modifier.fillMaxSize()) {
+    ActionPane(leftHanded, modifier, action = { compact ->
+        PrimaryFab(
+            text = stringResource(R.string.journal_new_short),
+            contentDescription = stringResource(R.string.journal_new_a11y),
+            onClick = onNew,
+            expanded = fabExpanded && !compact
+        )
+    }) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -125,7 +139,7 @@ fun JournalScreen(
                 start = OporaSpacing.screenGutter,
                 end = OporaSpacing.screenGutter,
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.fabClearance
+                bottom = OporaSpacing.screenBottom
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
@@ -166,23 +180,38 @@ fun JournalScreen(
             }
             if (state.tags.isNotEmpty()) {
                 item {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.activeTag == null,
-                            onClick = { vm.filterTag(null) },
-                            label = { Text(stringResource(R.string.journal_filter_all)) }
-                        )
-                        state.tags.forEach { tag ->
+                    if (state.tags.size > 6 || LocalDensity.current.fontScale >= 1.3f) {
+                        var open by remember { mutableStateOf(false) }
+                        Box {
                             FilterChip(
-                                selected = state.activeTag == tag,
-                                onClick = { vm.filterTag(if (state.activeTag == tag) null else tag) },
-                                label = { Text(labels[tag] ?: tag) }
+                                selected = state.activeTag != null,
+                                onClick = { open = true },
+                                leadingIcon = { Icon(Icons.Outlined.FilterList, null) },
+                                label = { Text(state.activeTag?.let { labels[it] ?: it } ?: stringResource(R.string.journal_filter_all)) }
                             )
+                            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.journal_filter_all)) },
+                                    onClick = { vm.filterTag(null); open = false })
+                                state.tags.forEach { tag ->
+                                    DropdownMenuItem(text = { Text(labels[tag] ?: tag) },
+                                        onClick = { vm.filterTag(tag); open = false })
+                                }
+                            }
+                        }
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = state.activeTag == null,
+                                onClick = { vm.filterTag(null) },
+                                label = { Text(stringResource(R.string.journal_filter_all)) }
+                            )
+                            state.tags.forEach { tag ->
+                                FilterChip(
+                                    selected = state.activeTag == tag,
+                                    onClick = { vm.filterTag(if (state.activeTag == tag) null else tag) },
+                                    label = { Text(labels[tag] ?: tag) }
+                                )
+                            }
                         }
                     }
                 }
@@ -260,16 +289,6 @@ fun JournalScreen(
                 }
             }
         }
-
-        PrimaryFab(
-            text = stringResource(R.string.journal_new_short),
-            contentDescription = stringResource(R.string.journal_new_a11y),
-            onClick = onNew,
-            expanded = fabExpanded,
-            modifier = Modifier
-                .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(OporaSpacing.l)
-        )
     }
 }
 
@@ -302,61 +321,70 @@ private fun JournalCard(
     Surface(onClick = onClick, color = if (entry.pinned) scheme.tertiaryContainer else scheme.surfaceContainer,
         shape = RoundedCornerShape(8.dp, 26.dp, 26.dp, 8.dp),
         modifier = Modifier.fillMaxWidth().semantics { if (entry.pinned) stateDescription = pinnedState }) {
-        Row {
-            Column(
-                Modifier.padding(6.dp).width(56.dp).clip(RoundedCornerShape(6.dp, 14.dp, 14.dp, 6.dp))
-                    .background(if (entry.pinned) scheme.tertiary else scheme.secondaryContainer)
-                    .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val ink = if (entry.pinned) scheme.onTertiary else scheme.onSecondaryContainer
-                Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineSmall, color = ink)
-                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, locale),
-                    style = MaterialTheme.typography.labelSmall, color = ink, textAlign = TextAlign.Center)
-                if (entry.pinned) {
-                    Spacer(Modifier.height(8.dp))
-                    Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp), tint = ink)
-                }
-            }
-            Column(Modifier.weight(1f).padding(start = 4.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
-                if (dateLabel != null) {
-                    Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = scheme.onTertiaryContainer)
-                    Spacer(Modifier.height(4.dp))
-                }
-                Text(entry.title.ifBlank { stringResource(R.string.journal_untitled_note) },
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (entry.body.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(entry.body, style = MaterialTheme.typography.bodyMedium, maxLines = 5,
-                        overflow = TextOverflow.Ellipsis)
-                }
-                if (mood != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val levels = dayMoods.map { it.mood }.distinct().take(5)
-                        (levels.ifEmpty { listOfNotNull(mood) }).forEach { level -> MoodDot(level, 10.dp) }
+        BoxWithConstraints {
+            val compact = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.3f
+            Row {
+                if (!compact) Column(
+                    Modifier.padding(6.dp).width(56.dp).clip(RoundedCornerShape(6.dp, 14.dp, 14.dp, 6.dp))
+                        .background(if (entry.pinned) scheme.tertiary else scheme.secondaryContainer)
+                        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val ink = if (entry.pinned) scheme.onTertiary else scheme.onSecondaryContainer
+                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineSmall, color = ink)
+                    Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, locale),
+                        style = MaterialTheme.typography.labelSmall, color = ink, textAlign = TextAlign.Center)
+                    if (entry.pinned) {
+                        Spacer(Modifier.height(8.dp))
+                        Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp), tint = ink)
                     }
                 }
-                if (tags.isNotEmpty()) {
-                    Spacer(Modifier.height(OporaSpacing.s))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        tags.take(4).forEach { tag ->
-                            Pill(
-                                labels[tag] ?: tag,
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                Column(Modifier.weight(1f).padding(start = if (compact) 14.dp else 4.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
+                    if (compact || dateLabel != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (compact && entry.pinned) {
+                                Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(dateLabel ?: date.dayMonthShort(locale), style = MaterialTheme.typography.labelMedium)
                         }
-                        if (tags.size > 4) {
-                            Text(
-                                stringResource(R.string.journal_more_tags, tags.size - 4),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    Text(entry.title.ifBlank { stringResource(R.string.journal_untitled_note) },
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (entry.body.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(entry.body, style = MaterialTheme.typography.bodyMedium, maxLines = 5,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                    if (mood != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val levels = dayMoods.map { it.mood }.distinct().take(5)
+                            (levels.ifEmpty { listOfNotNull(mood) }).forEach { level -> MoodDot(level, 10.dp) }
+                        }
+                    }
+                    if (tags.isNotEmpty()) {
+                        Spacer(Modifier.height(OporaSpacing.s))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(OporaSpacing.s),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            tags.take(4).forEach { tag ->
+                                Pill(
+                                    labels[tag] ?: tag,
+                                    color = scheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (tags.size > 4) {
+                                Text(
+                                    stringResource(R.string.journal_more_tags, tags.size - 4),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LocalContentColor.current,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

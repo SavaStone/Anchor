@@ -24,9 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudDownload
@@ -43,7 +41,6 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,7 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
@@ -65,7 +61,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -95,7 +90,6 @@ import app.opora.data.backup.BackupPayload
 import app.opora.data.backup.RestoreStage
 import app.opora.data.backup.RestoreState
 import app.opora.data.prefs.AppSettings
-import app.opora.notifications.MedicationAlarms
 import app.opora.security.BackupCrypto
 import app.opora.ui.LocalAppContainer
 import app.opora.ui.components.IconTextRow
@@ -111,7 +105,6 @@ import app.opora.data.UserMessageException
 import app.opora.data.userMessage
 import app.opora.domain.dateTime
 import app.opora.domain.formatDecimal
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -339,6 +332,7 @@ fun BackupScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             TextButton(
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
                                 onClick = {
                                     container.backup.clearKeyWarning()
                                     localKeyWarning = null
@@ -357,7 +351,8 @@ fun BackupScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
-                            TextButton(onClick = { showWebDav = true }) {
+                            TextButton(onClick = { showWebDav = true }, colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
                                 Text(stringResource(R.string.webdav_open_settings))
                             }
                         }
@@ -388,7 +383,8 @@ fun BackupScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            TextButton(onClick = { container.restore.cancel() }) {
+                            TextButton(onClick = { container.restore.cancel() }, colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
                                 Text(stringResource(R.string.restore_cancel))
                             }
                         }

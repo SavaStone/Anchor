@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -57,15 +55,11 @@ internal fun ChapterHeader(title: String, chapter: Chapter, modifier: Modifier =
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BasicText(
+                AdaptiveHeading(
                     text = title,
                     modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.displaySmall.copy(color = ink),
-                    maxLines = 2,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                        maxFontSize = MaterialTheme.typography.displaySmall.fontSize
-                    )
+                    style = MaterialTheme.typography.displaySmall,
+                    color = ink
                 )
                 if (showArt) ChapterArt(chapter, Modifier.size(artSize))
             }

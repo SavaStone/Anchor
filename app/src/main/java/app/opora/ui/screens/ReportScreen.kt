@@ -383,7 +383,7 @@ fun ReportScreen(
                             Text(
                                 report.name,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -393,7 +393,7 @@ fun ReportScreen(
                                     report.lastModified().dateTime(locale)
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Spacer(Modifier.height(OporaSpacing.s))
                             Button(
