@@ -2,13 +2,11 @@ package app.opora.ui.screens
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.Surface
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalDensity
 import app.opora.ui.components.EmptyState
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
-import app.opora.ui.components.MoodFace
 import app.opora.domain.moodLevel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.heading
@@ -80,7 +78,6 @@ import app.opora.domain.isOverdue
 import app.opora.domain.visibleHomeBlocks
 import app.opora.domain.weekdayDate
 import app.opora.ui.TodayViewModel
-import app.opora.ui.text.formatSleep
 
 import app.opora.ui.components.MedActionCallbacks
 import app.opora.ui.components.MedActionsMenu
@@ -420,49 +417,23 @@ private fun MoodCheckInCard(
     onDetails: () -> Unit
 ) {
     val current = mood?.mood
-    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val background = if (current == null) colors.secondaryContainer else colors.primaryContainer
     val ink = if (current == null) colors.onSecondaryContainer else colors.onPrimaryContainer
     OporaCard(color = background, contentPadding = 16.dp) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.home_block_mood), style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
-                        style = MaterialTheme.typography.headlineMedium)
-                }
-                if (current != null && LocalDensity.current.fontScale < 1.3f) {
-                    Spacer(Modifier.width(10.dp))
-                    Surface(shape = CircleShape, color = colors.surface) {
-                        Box(Modifier.padding(5.dp)) { MoodFace(current, selected = false, size = 56.dp) }
-                    }
-                }
-            }
+            Text(stringResource(R.string.home_block_mood), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
+                style = MaterialTheme.typography.headlineMedium
+            )
             Spacer(Modifier.height(18.dp))
             MoodScaleOptions(current, onSelect)
             TextButton(onClick = onDetails, modifier = Modifier.align(Alignment.End),
                 colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
                 Text(stringResource(if (current == null) R.string.today_add_details else R.string.today_details))
                 Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(18.dp))
-            }
-            val sleep = mood?.sleepMinutes?.let { formatSleep(context, it) }
-            val anxiety = mood?.anxiety
-            if (sleep != null || anxiety != null) {
-                Spacer(Modifier.height(8.dp))
-                val sleepText = sleep?.let { stringResource(R.string.today_sleep, it) }
-                val anxietyText = anxiety?.let { stringResource(R.string.today_anxiety, it) }
-                val stats = when {
-                    sleepText != null && anxietyText != null ->
-                        stringResource(R.string.today_stats_join, sleepText, anxietyText)
-                    else -> sleepText ?: anxietyText
-                }
-                Text(
-                    stats.orEmpty(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ink
-                )
             }
         }
     }

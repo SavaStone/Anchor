@@ -61,6 +61,22 @@ fun LocalDate.weekdayDateShort(locale: Locale): String =
 fun LocalDate.journalDateLabel(today: LocalDate, locale: Locale): String =
     if (year == today.year) dayMonth(locale) else dateWithYear(locale)
 
+/** A calendar week, with the month shared where possible and the year shown in older weeks. */
+internal fun LocalDate.doseWeekLabel(today: LocalDate, locale: Locale): String {
+    val end = plusDays(6)
+    if (year != end.year) return "${dateWithYear(locale)} – ${end.dateWithYear(locale)}"
+    val range = when {
+        month != end.month -> "${dayMonth(locale)} – ${end.dayMonth(locale)}"
+        locale.isRussian() -> "$dayOfMonth–${end.dayMonth(locale)}"
+        else -> "${dayMonth(locale)}–${end.dayOfMonth}"
+    }
+    return when {
+        year == today.year -> range
+        locale.isRussian() -> "$range $year"
+        else -> "$range, $year"
+    }
+}
+
 /** «5 ноября 2026, 22:30» / «Nov 5, 2026, 22:30». */
 fun LocalDateTime.dateTime(locale: Locale): String =
     toLocalDate().dateWithYear(locale) + ", " + hhmm()

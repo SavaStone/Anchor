@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.runtime.key
+import app.opora.domain.doseWeekLabel
 import app.opora.domain.startOfDoseWeek
 import app.opora.domain.journalDateLabel
 import kotlinx.coroutines.flow.Flow
@@ -1276,17 +1277,6 @@ internal fun FlameStreakCard(
     val locale = LocalConfiguration.current.locales[0]
     OporaCard(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.meds_streak_title), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() })
-                Pill(
-                    pluralStringResource(R.plurals.days, streak.current, streak.current),
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    contentColor = MaterialTheme.colorScheme.onTertiary
-                )
-            }
-            Spacer(Modifier.height(OporaSpacing.s))
             val firstWeek = minOf(firstDate, today).startOfDoseWeek()
             val currentWeek = today.startOfDoseWeek()
             key(firstWeek, currentWeek) {
@@ -1296,25 +1286,60 @@ internal fun FlameStreakCard(
                 val week = firstWeek.plusWeeks(pager.currentPage.toLong())
                 fun rangeLabel(start: LocalDate) =
                     "${start.journalDateLabel(today, locale)} – ${start.plusDays(6).journalDateLabel(today, locale)}"
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        enabled = pager.currentPage > 0,
-                        onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronLeft, contentDescription = rangeLabel(week.minusWeeks(1)))
+                        Text(
+                            stringResource(R.string.meds_streak_title),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.tertiary)
+                            Text(
+                                pluralStringResource(R.plurals.days, streak.current, streak.current),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     }
-                    Text(
-                        rangeLabel(week), Modifier.weight(1f), textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    IconButton(
-                        enabled = pager.currentPage < lastPage,
-                        onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
-                    ) {
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = rangeLabel(week.plusWeeks(1)))
+                    Row(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        IconButton(
+                            enabled = pager.currentPage > 0,
+                            onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
+                        ) {
+                            Icon(Icons.Outlined.ChevronLeft, contentDescription = rangeLabel(week.minusWeeks(1)))
+                        }
+                        IconButton(
+                            enabled = pager.currentPage < lastPage,
+                            onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
+                        ) {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = rangeLabel(week.plusWeeks(1)))
+                        }
                     }
                 }
-                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
+                Text(
+                    week.doseWeekLabel(today, locale),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Spacer(Modifier.height(8.dp))
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                ) { page ->
                     val start = firstWeek.plusWeeks(page.toLong())
                     val source = remember(start, today, observeWeek) { observeWeek(start, today) }
                     val days by source.collectAsState(initial = emptyList())
@@ -1417,31 +1442,32 @@ private fun FlameDay(
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
+            .then(if (day.isToday) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier)
             .clickable(enabled = !future && (day.burned || day.forgiven), role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = dayA11y
             }
             .heightIn(min = 52.dp)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            day.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall,
-            color = if (day.isToday) MaterialTheme.colorScheme.primary else tint
-        )
-        Icon(
-            if (lit) Icons.Rounded.LocalFireDepartment
-            else Icons.Outlined.LocalFireDepartment,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(OporaIconSize.regular)
+            weekdayLabel, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
         )
         Text(
-            weekdayLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-            maxLines = 1
+            day.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge,
+            color = when {
+                day.isToday -> MaterialTheme.colorScheme.primary
+                future -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+        )
+        Spacer(Modifier.height(2.dp))
+        Icon(
+            if (lit) Icons.Rounded.LocalFireDepartment else Icons.Outlined.LocalFireDepartment,
+            contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)
         )
     }
 }
