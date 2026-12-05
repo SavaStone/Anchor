@@ -2,8 +2,6 @@
 
 package app.opora.ui.screens
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import app.opora.ui.components.moodShape
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.content.Intent
@@ -343,18 +341,6 @@ fun MoreScreen(
                         checked = settings.medReminders,
                         onChange = vm::setMedReminders
                     )
-                    val scheme = MaterialTheme.colorScheme
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                            .clip(RoundedCornerShape(18.dp)).background(scheme.surfaceContainerHigh).padding(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf(scheme.primary, scheme.primaryContainer, scheme.secondary,
-                            scheme.secondaryContainer, scheme.tertiary).forEachIndexed { index, tone ->
-                            Box(Modifier.weight(1f).height(32.dp)
-                                .clip(moodShape(index + 1)).background(tone))
-                        }
-                    }
                     SwitchRow(
                         icon = Icons.Outlined.Palette,
                         title = stringResource(R.string.more_mood_toggle),
