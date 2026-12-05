@@ -131,7 +131,7 @@ fun JournalScreen(
             onClick = onNew,
             expanded = fabExpanded && !compact
         )
-    }) {
+    }) { bottomClearance ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -139,7 +139,7 @@ fun JournalScreen(
                 start = OporaSpacing.screenGutter,
                 end = OporaSpacing.screenGutter,
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.screenBottom
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {

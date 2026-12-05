@@ -129,7 +129,7 @@ fun MoodScreen(
             onClick = { onEditMood(state.selectedDate, null) },
             expanded = fabExpanded && !compact
         )
-    }) {
+    }) { bottomClearance ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
@@ -138,7 +138,7 @@ fun MoodScreen(
             // оставляет место FAB, чтобы он не перекрывал последнюю карточку.
             contentPadding = PaddingValues(
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.screenBottom
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {

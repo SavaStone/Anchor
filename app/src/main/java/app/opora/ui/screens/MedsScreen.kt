@@ -15,6 +15,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.runtime.key
+import app.opora.domain.startOfDoseWeek
+import app.opora.domain.journalDateLabel
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -115,7 +122,6 @@ import app.opora.domain.activeSnoozeUntil
 import app.opora.domain.isOverdue
 import app.opora.domain.stopReasonLabel
 import app.opora.domain.weekdayDate
-import app.opora.domain.weekdayDateShort
 import app.opora.domain.weekdayShort
 import app.opora.ui.MedsViewModel
 import app.opora.ui.theme.OporaIconSize
@@ -295,7 +301,7 @@ fun MedsScreen(
             onClick = onAddMedication,
             expanded = fabExpanded && !compact
         )
-    }) {
+    }) { bottomClearance ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -303,7 +309,7 @@ fun MedsScreen(
                 start = OporaSpacing.screenGutter,
                 end = OporaSpacing.screenGutter,
                 top = OporaSpacing.screenTop,
-                bottom = OporaSpacing.screenBottom
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(OporaSpacing.listGap)
         ) {
@@ -393,6 +399,9 @@ fun MedsScreen(
                 item {
                     FlameStreakCard(
                         streak = state.doseStreak,
+                        today = state.today,
+                        firstDate = state.firstDoseDate,
+                        observeWeek = vm::doseWeek,
                         nextDoseText = nextDoseText,
                         onForgive = vm::forgiveDay,
                         onUnforgive = vm::unforgiveDay
@@ -467,7 +476,6 @@ fun MedsScreen(
                         val scheme = MaterialTheme.colorScheme
                         OporaCard(color = scheme.primaryContainer, contentPadding = 18.dp) {
                             Column {
-                                Text(state.today.weekdayDateShort(locale), style = MaterialTheme.typography.labelLarge)
                                 Text(stringResource(R.string.meds_today_header), style = MaterialTheme.typography.headlineSmall)
                                 if (scheduledToday.isNotEmpty()) {
                                     Spacer(Modifier.height(14.dp))
@@ -793,7 +801,7 @@ fun MedsScreen(
         }
         OporaSnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomClearance)
         )
 
     }
@@ -1257,60 +1265,77 @@ fun dosageWithForm(context: Context, dosage: String, form: String?): String {
 @Composable
 internal fun FlameStreakCard(
     streak: DoseStreak,
+    today: LocalDate,
+    firstDate: LocalDate,
+    observeWeek: (LocalDate, LocalDate) -> Flow<List<DoseDayState>>,
     nextDoseText: String?,
     onForgive: (java.time.LocalDate) -> Unit,
     onUnforgive: (java.time.LocalDate) -> Unit
 ) {
     var selected by remember { mutableStateOf<DoseDayState?>(null) }
     val locale = LocalConfiguration.current.locales[0]
-    val windowDays = streak.days
     OporaCard(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.meds_streak_title), style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() })
-                if (streak.current > 0) {
-                    Pill(
-                        pluralStringResource(R.plurals.days, streak.current, streak.current),
-                        icon = Icons.Rounded.LocalFireDepartment,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary
-                    )
-                }
+                Pill(
+                    pluralStringResource(R.plurals.days, streak.current, streak.current),
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    streak.current > 0 -> stringResource(
-                        R.string.meds_streak_line,
-                        streak.current,
-                        pluralStringResource(
-                            R.plurals.days,
-                            streak.days.size,
-                            streak.days.size
-                        )
-                    )
-                    streak.hasData -> stringResource(R.string.streak_empty)
-                    else -> stringResource(R.string.streak_no_data)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(Modifier.height(OporaSpacing.s))
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val maxColumns = (maxWidth / 48.dp).toInt().coerceIn(1, 7)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    windowDays.chunked(7).forEach { week ->
-                        val rows = (week.size + maxColumns - 1) / maxColumns
-                        val columns = (week.size + rows - 1) / rows
-                        week.chunked(columns).forEach { days ->
-                            Row(Modifier.fillMaxWidth()) {
-                                days.forEach { day ->
-                                    FlameDay(day, Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                        if (day.burned || day.forgiven) selected = day
+            val firstWeek = minOf(firstDate, today).startOfDoseWeek()
+            val currentWeek = today.startOfDoseWeek()
+            key(firstWeek, currentWeek) {
+                val lastPage = ChronoUnit.WEEKS.between(firstWeek, currentWeek).toInt()
+                val pager = rememberPagerState(initialPage = lastPage) { lastPage + 1 }
+                val scope = rememberCoroutineScope()
+                val week = firstWeek.plusWeeks(pager.currentPage.toLong())
+                fun rangeLabel(start: LocalDate) =
+                    "${start.journalDateLabel(today, locale)} – ${start.plusDays(6).journalDateLabel(today, locale)}"
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        enabled = pager.currentPage > 0,
+                        onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
+                    ) {
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = rangeLabel(week.minusWeeks(1)))
+                    }
+                    Text(
+                        rangeLabel(week), Modifier.weight(1f), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    IconButton(
+                        enabled = pager.currentPage < lastPage,
+                        onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = rangeLabel(week.plusWeeks(1)))
+                    }
+                }
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
+                    val start = firstWeek.plusWeeks(page.toLong())
+                    val source = remember(start, today, observeWeek) { observeWeek(start, today) }
+                    val days by source.collectAsState(initial = emptyList())
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val maxColumns = (maxWidth / 48.dp).toInt().coerceIn(1, 7)
+                        val rows = (7 + maxColumns - 1) / maxColumns
+                        val columns = (7 + rows - 1) / rows
+                        if (days.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().height(80.dp * rows), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                days.chunked(columns).forEach { row ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        row.forEach { day ->
+                                            FlameDay(day, today, Modifier.weight(1f)) { selected = day }
+                                        }
+                                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
-                                repeat(columns - days.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -1355,11 +1380,14 @@ internal fun FlameStreakCard(
 @Composable
 private fun FlameDay(
     day: DoseDayState,
+    today: LocalDate,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val future = day.date > today
     val lit = day.complete
     val tint = when {
+        future -> MaterialTheme.colorScheme.outline
         day.forgiven && lit -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.82f)
         lit -> MaterialTheme.colorScheme.tertiary
         day.burned -> MaterialTheme.colorScheme.error
@@ -1367,6 +1395,7 @@ private fun FlameDay(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val stateLabel = when {
+        future -> stringResource(R.string.mood_future_day)
         day.forgiven && lit -> stringResource(R.string.day_forgiven)
         day.complete -> stringResource(R.string.day_full)
         day.burned -> stringResource(R.string.meds_day_missed)
@@ -1388,7 +1417,7 @@ private fun FlameDay(
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = day.burned || day.forgiven, role = Role.Button, onClick = onClick)
+            .clickable(enabled = !future && (day.burned || day.forgiven), role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = dayA11y
             }
@@ -1397,6 +1426,10 @@ private fun FlameDay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Text(
+            day.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall,
+            color = if (day.isToday) MaterialTheme.colorScheme.primary else tint
+        )
         Icon(
             if (lit) Icons.Rounded.LocalFireDepartment
             else Icons.Outlined.LocalFireDepartment,

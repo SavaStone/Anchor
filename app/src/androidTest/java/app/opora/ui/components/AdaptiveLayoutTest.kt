@@ -1,5 +1,7 @@
 package app.opora.ui.components
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
@@ -24,12 +26,12 @@ class AdaptiveLayoutTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun portraitActionDoesNotCoverTheScrollArea() {
+    fun portraitActionFloatsAboveTheListEnd() {
         checkPanes(landscape = false, leftHanded = false)
     }
 
     @Test
-    fun landscapeLeftHandedActionDoesNotCoverTheScrollArea() {
+    fun landscapeLeftHandedActionFloatsAtTheStart() {
         checkPanes(landscape = true, leftHanded = true)
     }
 
@@ -39,8 +41,10 @@ class AdaptiveLayoutTest {
                 Box(Modifier.requiredSize(if (landscape) 500.dp else 320.dp, if (landscape) 240.dp else 500.dp)) {
                     ActionPane(leftHanded, action = {
                         PrimaryFab("Add", "Add", {}, Modifier.testTag("action"), expanded = !it)
-                    }) {
+                    }) { clearance ->
                         Box(Modifier.fillMaxSize().testTag("viewport"))
+                        Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                            .padding(bottom = clearance).testTag("lastItem").size(8.dp))
                     }
                 }
             }
@@ -48,7 +52,10 @@ class AdaptiveLayoutTest {
         val list = compose.onNodeWithTag("viewport").fetchSemanticsNode().boundsInRoot
         val action = compose.onNodeWithTag("action").fetchSemanticsNode().boundsInRoot
         assertTrue(list.width > 0 && list.height > 0 && action.width > 0 && action.height > 0)
-        if (landscape) assertTrue(action.right <= list.left) else assertTrue(list.bottom <= action.top)
+        assertTrue(list.contains(action.center))
+        val lastItem = compose.onNodeWithTag("lastItem").fetchSemanticsNode().boundsInRoot
+        assertTrue(lastItem.bottom <= action.top)
+        if (leftHanded) assertTrue(action.center.x < list.center.x) else assertTrue(action.center.x > list.center.x)
     }
 
     @Test

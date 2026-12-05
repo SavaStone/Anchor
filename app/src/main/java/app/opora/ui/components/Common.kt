@@ -71,6 +71,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1222,34 +1224,26 @@ fun BigActionCard(
     }
 }
 
-/**
- * Главное действие экрана: расширенный FAB с подписью, который сворачивается
- * до иконки при прокрутке. Появление анимировано, чтобы кнопка не «прыгала»
- * на уже отрисованный экран.
- */
+/** Overlay the action on the scrolling content and reserve clearance only at the end of the list. */
 @Composable
 internal fun ActionPane(
     leftHanded: Boolean,
     modifier: Modifier = Modifier,
     action: @Composable (compact: Boolean) -> Unit,
-    content: @Composable BoxScope.() -> Unit
+    content: @Composable BoxScope.(bottomClearance: Dp) -> Unit
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxHeight < 320.dp && maxWidth >= 420.dp) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
-                if (leftHanded) Box(Modifier.padding(8.dp)) { action(true) }
-                Box(Modifier.weight(1f).fillMaxHeight(), content = content)
-                if (!leftHanded) Box(Modifier.padding(8.dp)) { action(true) }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f), content = content)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = OporaSpacing.l, vertical = 4.dp),
-                    horizontalArrangement = if (leftHanded) Arrangement.Start else Arrangement.End
-                ) { action(false) }
-            }
-        }
+        val compact = maxHeight < 320.dp && maxWidth >= 420.dp
+        val density = LocalDensity.current
+        var actionHeightPx by remember { mutableIntStateOf(0) }
+        val actionHeight = with(density) { actionHeightPx.toDp() }.coerceAtLeast(56.dp)
+        content(actionHeight + OporaSpacing.s * 2)
+        Box(
+            Modifier
+                .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
+                .padding(horizontal = OporaSpacing.l, vertical = OporaSpacing.s)
+                .onSizeChanged { actionHeightPx = it.height }
+        ) { action(compact) }
     }
 }
 

@@ -89,6 +89,8 @@ internal class DoseDaySchedule(
         }
     }
     private val snapshotIndex = snapshots.associateBy { it.date to it.medicationId }
+    private val snapshotsByMed = snapshots.groupBy { it.medicationId }
+        .mapValues { (_, rows) -> rows.sortedBy { it.date } }
     private val pausesByMed = pauses.groupBy { it.medicationId }
     // Страховка для старых копий и снимков, которых ещё нет: времена
     // берём из самих доз, а не из сегодняшнего расписания.
@@ -111,56 +113,65 @@ internal class DoseDaySchedule(
                 .mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }
                 .map { date.atTime(it) }
             date == today && med.active -> MedSchedule.occurrencesOn(med, date)
-            snapshotIndex.isEmpty() && med.scheduleType != "as_needed" -> {
-                // Совместимость со старыми тестами/вызовами без снимков.
-                val stop = stopMoments[med.id]
-                if (!med.active && stop == null) {
-                    emptyList()
-                } else {
-                    val createdOn = creationDates[med.id] ?: LocalDate.MIN
-                    MedSchedule.occurrencesOnIgnoringActive(med, date)
-                        .filter { !it.toLocalDate().isBefore(createdOn) }
-                        .filter { stop == null || !it.isAfter(stop) }
+            else -> {
+                val inferred = unloggedOccurrences(med, date)
+                val recorded = logTimes[med.id to date.toEpochDay()].orEmpty().mapNotNull { time ->
+                    runCatching { date.atTime(LocalTime.parse(time)) }.getOrNull()
                 }
-            }
-            else -> logTimes[med.id to date.toEpochDay()].orEmpty().mapNotNull { time ->
-                runCatching { date.atTime(LocalTime.parse(time)) }.getOrNull()
+                // A partial log does not cancel the other planned doses. Conflicting
+                // recorded times take precedence over a reconstructed schedule.
+                if (inferred.containsAll(recorded)) inferred else recorded
             }
         }
         return times.distinct().filterNot { isPaused(med.id, it) }
+    }
+
+    /** Opening the app writes a snapshot only for that day. A gap does not end the course. */
+    private fun unloggedOccurrences(med: MedicationEntity, date: LocalDate): List<LocalDateTime> {
+        if (date < creationDates.getValue(med.id)) return emptyList()
+        val stop = stopMoments[med.id]
+        val rows = snapshotsByMed[med.id].orEmpty()
+        val insertion = rows.binarySearchBy(date.toEpochDay()) { it.date }.inv()
+        val previous = rows.getOrNull(insertion - 1)
+        if (previous?.active == false || (!med.active && stop == null && previous == null &&
+                pausesByMed[med.id].isNullOrEmpty())) return emptyList()
+
+        val regimen = if (previous == null) med else {
+            // A rest-day snapshot has no times. Look back within the same schedule for its dose times.
+            val sameRule = { row: ScheduleSnapshotEntity ->
+                row.active && row.scheduleType == previous.scheduleType &&
+                    row.weekdaysCsv == previous.weekdaysCsv && row.intervalDays == previous.intervalDays
+            }
+            val times = rows.subList(0, insertion).asReversed().asSequence()
+                .takeWhile(sameRule).firstOrNull { it.timesCsv.isNotBlank() }?.timesCsv
+                ?: med.timesCsv.takeIf { med.scheduleType == previous.scheduleType }
+                ?: return emptyList()
+            med.copy(scheduleType = previous.scheduleType, timesCsv = times,
+                weekdaysCsv = previous.weekdaysCsv, intervalDays = previous.intervalDays)
+        }
+        return MedSchedule.occurrencesOnIgnoringActive(regimen, date).filter { stop == null || it <= stop }
     }
 
     fun slots(date: LocalDate): List<Pair<MedicationEntity, LocalDateTime>> =
         meds.flatMap { med -> expectedTimes(med, date).map { med to it } }
 }
 
-/**
- * Считает серию полных дней приёма. День считается полным, если отмечены все
- * приёмы этого дня по расписанию (включая вечерние); день отдыха без приёмов
- * серию не рвёт. Ошибочно не отмеченный день можно простить — [forgivenDays].
- *
- * Сегодняшний незакрытый день серию не сжигает до тех пор, пока в нём нет
- * пропуска: иначе утренняя серия обнулялась бы каждый день до вечерней таблетки.
- */
-fun doseStreak(
+internal class DoseDayHistory(
     meds: List<MedicationEntity>,
     logs: List<DoseLogEntity>,
-    forgivenDays: Set<Long>,
-    today: LocalDate,
-    now: LocalDateTime = LocalDateTime.now(),
-    windowDays: Int = 14,
-    maxLookbackDays: Int = 400,
-    snapshots: List<ScheduleSnapshotEntity> = emptyList(),
-    pauses: List<MedicationPauseEntity> = emptyList(),
-    dayCache: MutableMap<Long, DoseDayState>? = null,
-    legacyForgivenDays: Set<Long> = forgivenDays
-): DoseStreak {
-    val schedule = DoseDaySchedule(meds, logs, snapshots, pauses, today)
-    val logIndex = logs.asSequence()
+    snapshots: List<ScheduleSnapshotEntity>,
+    pauses: List<MedicationPauseEntity>,
+    private val today: LocalDate,
+    private val forgivenDays: Set<Long>,
+    private val legacyForgivenDays: Set<Long>
+) {
+    private val schedule = DoseDaySchedule(meds, logs, snapshots, pauses, today)
+    private val logIndex = logs.asSequence()
         .filterNot { it.isPrn }
         .associateBy { Triple(it.medicationId, it.scheduledDate, it.scheduledTime) }
 
-    fun computeDayState(date: LocalDate): DoseDayState {
+    fun day(date: LocalDate): DoseDayState {
+        if (date > today) return DoseDayState(date)
         val isToday = date == today
         // День считается полным только когда отмечены ВСЕ приёмы дня, включая
         // вечерние. Иначе утренняя доза зажигала бы огонёк, а к вечеру он гас.
@@ -194,10 +205,35 @@ fun doseStreak(
             legacyForgiven = date.toEpochDay() in legacyForgivenDays
         )
     }
+}
 
+internal fun LocalDate.startOfDoseWeek(): LocalDate = minusDays(dayOfWeek.value - 1L)
+
+/**
+ * Считает серию полных дней приёма. День считается полным, если отмечены все
+ * приёмы этого дня по расписанию (включая вечерние); день отдыха без приёмов
+ * серию не рвёт. Ошибочно не отмеченный день можно простить — [forgivenDays].
+ *
+ * Сегодняшний незакрытый день серию не сжигает до тех пор, пока в нём нет
+ * пропуска: иначе утренняя серия обнулялась бы каждый день до вечерней таблетки.
+ */
+fun doseStreak(
+    meds: List<MedicationEntity>,
+    logs: List<DoseLogEntity>,
+    forgivenDays: Set<Long>,
+    today: LocalDate,
+    now: LocalDateTime = LocalDateTime.now(),
+    windowDays: Int = 14,
+    maxLookbackDays: Int = 400,
+    snapshots: List<ScheduleSnapshotEntity> = emptyList(),
+    pauses: List<MedicationPauseEntity> = emptyList(),
+    dayCache: MutableMap<Long, DoseDayState>? = null,
+    legacyForgivenDays: Set<Long> = forgivenDays
+): DoseStreak {
+    val history = DoseDayHistory(meds, logs, snapshots, pauses, today, forgivenDays, legacyForgivenDays)
     fun dayState(date: LocalDate): DoseDayState {
         val key = date.toEpochDay()
-        return dayCache?.get(key) ?: computeDayState(date).also { state ->
+        return dayCache?.get(key) ?: history.day(date).also { state ->
             dayCache?.put(key, state)
         }
     }

@@ -64,6 +64,28 @@ class MedicationDoseIntegrityTest {
     }
 
     @Test
+    fun restoringAnUnopenedDayThreeWeeksAgoWritesHistoryAndRefundsOnUndo() = runBlocking {
+        val start = today.minusWeeks(4)
+        val missing = today.minusWeeks(3)
+        val med = seed(stock = 20.0, startDate = start)
+        repo.ensureTodayLogs(start)
+        val day = missing.toEpochDay()
+        assertTrue(db.doseDao().forDay(day).isEmpty())
+        assertTrue(db.scheduleSnapshotDao().forDay(day).isEmpty())
+
+        repo.forgiveDoseDay(missing)
+        repo.forgiveDoseDay(missing)
+        val log = db.doseDao().forDay(day).single()
+        assertEquals("09:00", log.scheduledTime)
+        assertEquals("taken", log.status)
+        assertEquals(19.0, db.medicationDao().byId(med.id)!!.inventoryCount!!, 0.0)
+
+        repo.unforgiveDoseDay(missing)
+        assertTrue(db.doseDao().forDay(day).isEmpty())
+        assertEquals(20.0, db.medicationDao().byId(med.id)!!.inventoryCount!!, 0.0)
+    }
+
+    @Test
     fun restoringDayAndUndoingItCreditsOnlyChangedDosesOnce() = runBlocking {
         val yesterday = today.minusDays(1)
         val med = seed(stock = 20.0, startDate = yesterday)

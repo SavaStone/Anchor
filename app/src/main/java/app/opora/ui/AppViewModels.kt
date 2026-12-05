@@ -22,6 +22,8 @@ import app.opora.data.prefs.SettingsRepository
 import app.opora.domain.DEFAULT_HIDDEN_HOME_BLOCKS
 import app.opora.domain.DEFAULT_HOME_ORDER
 import app.opora.domain.DoseStreak
+import app.opora.domain.DoseDayHistory
+import app.opora.domain.DoseDayState
 import app.opora.domain.DoseStreakCache
 import app.opora.domain.EMOTIONS
 import app.opora.domain.MoodStats
@@ -360,6 +362,7 @@ data class MedsUiState(
     val loading: Boolean = true,
     val error: Boolean = false,
     val today: LocalDate = LocalDate.now(),
+    val firstDoseDate: LocalDate = today,
     val meds: List<MedicationEntity> = emptyList(),
     val todayDoses: List<DoseLogEntity> = emptyList(),
     val history: List<DoseLogEntity> = emptyList(),
@@ -397,6 +400,12 @@ class MedsViewModel(private val repo: OporaRepository) : ViewModel() {
                     MedsUiState(
                         loading = false,
                         today = day,
+                        firstDoseDate = LocalDate.ofEpochDay(minOf(
+                            day.toEpochDay(),
+                            meds.minOfOrNull { it.startDate } ?: day.toEpochDay(),
+                            snapshots.minOfOrNull { it.date } ?: day.toEpochDay(),
+                            forgiven.all.minOrNull() ?: day.toEpochDay()
+                        )),
                         meds = meds,
                         todayDoses = doses.sortedBy { it.scheduledTime },
                         history = history,
@@ -461,6 +470,14 @@ class MedsViewModel(private val repo: OporaRepository) : ViewModel() {
     fun resume(medId: String) = viewModelScope.launch { repo.resumeMedication(medId) }
     fun pause(medId: String) = viewModelScope.launch { repo.pauseMedication(medId) }
     fun deleteMedication(medId: String) = viewModelScope.launch { repo.deleteMedication(medId) }
+
+    fun doseWeek(start: LocalDate, today: LocalDate): Flow<List<DoseDayState>> = combine(
+        repo.medications(), repo.doseHistory(start, start.plusDays(6)), repo.scheduleSnapshots(),
+        repo.medicationPauses(), repo.forgivenDoseDays()
+    ) { meds, logs, snapshots, pauses, forgiven ->
+        val history = DoseDayHistory(meds, logs, snapshots, pauses, today, forgiven.all, forgiven.legacy)
+        (0L..6L).map { history.day(start.plusDays(it)) }
+    }.flowOn(Dispatchers.Default)
 
     fun forgiveDay(date: LocalDate) = viewModelScope.launch { repo.forgiveDoseDay(date) }
     fun unforgiveDay(date: LocalDate) = viewModelScope.launch { repo.unforgiveDoseDay(date) }

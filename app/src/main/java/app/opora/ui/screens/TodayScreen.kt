@@ -378,15 +378,15 @@ private fun HeaderDate(
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
-        Text(date.weekdayDate(locale), style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary)
-        val titleStyle = if (LocalDensity.current.fontScale >= 1.5f) {
-            MaterialTheme.typography.headlineLarge
-        } else MaterialTheme.typography.displaySmall
-        Text(stringResource(R.string.tab_today), style = titleStyle,
-            modifier = Modifier.semantics { heading() })
-    }
+    val titleStyle = if (LocalDensity.current.fontScale >= 1.5f) {
+        MaterialTheme.typography.headlineLarge
+    } else MaterialTheme.typography.displaySmall
+    Text(
+        date.weekdayDate(locale),
+        style = titleStyle,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)
+            .semantics { heading() }
+    )
 }
 
 /**
