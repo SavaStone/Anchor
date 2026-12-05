@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0-beta · December 5, 2026
+
+Anchor 1.1.0-beta brings the Material You redesign to the main screens and lets you track down a missed medication day without losing your place in the calendar.
+
+### What's new
+
+- On the home screen, the date and weekday lead into a simpler mood check-in. Sleep and anxiety are available in the detailed entry.
+- In Medications, use the arrows or swipe to review earlier weeks. Tap a missed day to review and confirm the scheduled doses you took. Confirmation records eligible doses and updates stock. You can undo the restoration.
+- The Today, List and History tabs stay below the Medications header. Dates are easier to scan, and the floating action button leaves the list visible beneath it.
+- Journal entries have a plain writing surface. Long titles wrap, and the date picker has a quieter background.
+- This release also fixes report date ranges, draft saving and several scheduling and stock-tracking edge cases.
+
+### Install or update
+
+Download **Anchor-1.1.0-beta.apk**. Android 8.0 or later is required. English and Russian are included. The official 1.0.1-beta installation updates in place with the same application ID and signing certificate. The Dynamic preview uses a separate application ID.
+
+### Verification
+
+The maintainer manually tested the Dynamic 11 preview. All 176 JVM tests passed for the release source. The Room 11 to 12 migration was checked with an existing restored-day record. The public APK is non-debuggable, optimized with R8 and signed with APK Signature Scheme v2 and v3. Its ZIP alignment was verified.
+
+APK SHA-256: `bf37ee47b3959862508607f0bfa9fefd2ab077f7a3530e15fa73501c56935662`
+
+Signing certificate SHA-256: `84b3d3fc2e3ce30740441d80c52dfd590d6bb8bc1a965df8edce0112fcb0c7c7`
+
+Android version code: `5`. Download checksums are included in `SHA256SUMS.txt`.
+
 ## 1.0.1-beta
 
 - Home mood selection opens the editor with the selected level; autosave updates

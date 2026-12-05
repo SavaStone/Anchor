@@ -3,16 +3,16 @@
 A local-first Android app for mood tracking, medication reminders, journaling
 and doctor appointments. No ads, analytics, accounts or mandatory cloud.
 
-**1.0.1-beta · Android 8.0+ · English and Russian**
+**1.1.0-beta · Android 8.0+ · English and Russian**
 
 **Development note:** This project was vibe-coded with AI assistance.
 
 ## Install
 
-**[Download the Android APK](https://github.com/SavaStone/Anchor/releases/download/v1.0.1-beta/Anchor-1.0.1-beta.apk)**
+**[Download the Android APK](https://github.com/SavaStone/Anchor/releases/download/v1.1.0-beta/Anchor-1.1.0-beta.apk)**
 
-1. Open the [release page](https://github.com/SavaStone/Anchor/releases/tag/v1.0.1-beta) on your Android device.
-2. Under **Assets**, download **Anchor-1.0.1-beta.apk**.
+1. Open the [release page](https://github.com/SavaStone/Anchor/releases/tag/v1.1.0-beta) on your Android device.
+2. Under **Assets**, download **Anchor-1.1.0-beta.apk**.
 3. Open the downloaded file. If Android asks, allow your browser or file manager
    to install apps from this source, then confirm installation.
    You can turn that permission off afterward.
@@ -22,7 +22,7 @@ Updates require a matching signing key. Do not uninstall an existing app contain
 personal data without a verified backup.
 
 The release includes `SHA256SUMS.txt` for checking the downloaded file
-(`shasum -a 256 Anchor-1.0.1-beta.apk` on macOS). A checksum detects a mismatched
+(`shasum -a 256 Anchor-1.1.0-beta.apk` on macOS). A checksum detects a mismatched
 download; it is not a substitute for Android's signing-key verification.
 
 **Moving from the old `app.opora` installation:** the Android application ID changed from `app.opora`
@@ -39,7 +39,7 @@ transfer automatically.
 |---|---|
 | Today | Mood check-in, scheduled doses, journal and your next appointment; customizable blocks. |
 | Mood | Calendar, charts and weekly summaries with sleep, energy, anxiety, emotions, symptoms and notes. |
-| Medication | Scheduled or as-needed medication, stock tracking, dose history and reminders. |
+| Medication | Scheduled and as-needed medication, stock tracking, reminders and a weekly calendar for reviewing missed days. |
 | Journal | Notes with mood and tags, pinning, search and autosave. |
 | Appointments | Doctor visits, notes, reminders and export to your system calendar. |
 | Doctor report | A PDF for a selected period, with journal entries optionally included. |
@@ -52,21 +52,17 @@ lock; screenshot protection is available separately.
 
 ## Screenshots
 
-[Preview the redesigned section headers in Anchor’s light and dark palettes](docs/design/material-you-headers.png).
-
-The screenshots below show the released 1.0.1 beta screens in dark theme, using fictional demo records and example
-interactions. The seven-day streak uses the app's day-restoration feature.
-No personal health records are shown.
-The migration-test database also contains fictional demo records.
-Screenshots illustrate the app and may differ from the latest beta.
+These English previews show the redesigned screens in light and dark themes. All records are fictional.
 
 <p>
-  <img src="docs/screenshots/today.png" width="240" alt="Today in dark theme: mood summary, a seven-day flame streak and logged medication doses.">
-  <img src="docs/screenshots/mood.png" width="240" alt="Mood: a color-coded calendar, the selected day's check-in and recent statistics.">
-  <img src="docs/screenshots/medication.png" width="240" alt="Medication in dark theme: a seven-day flame streak and four of four doses logged.">
-  <img src="docs/screenshots/journal.png" width="240" alt="Journal: search, tag filters, a pinned entry and recent notes.">
-  <img src="docs/screenshots/appointments.png" width="240" alt="Appointments: two upcoming fictional visits with reminder times.">
+  <img src="docs/screenshots/today.png" width="240" alt="Today in dark theme, with the date, five mood choices and the day's medications.">
+  <img src="docs/screenshots/mood.png" width="240" alt="Mood calendar in light theme, showing November and the selected day's check-in.">
+  <img src="docs/screenshots/medication.png" width="240" alt="Medications in light theme, with week navigation, daily status and today's doses.">
+  <img src="docs/screenshots/journal.png" width="240" alt="Journal in dark theme, with a pinned note, tag filters and dated entries.">
+  <img src="docs/screenshots/appointments.png" width="240" alt="Upcoming appointments with dates, reminder times and calendar actions.">
 </p>
+
+[Compare the section headers in both themes](docs/design/material-you-headers.png).
 
 ## Your data
 

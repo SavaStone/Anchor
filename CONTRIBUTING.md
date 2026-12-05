@@ -9,7 +9,7 @@ External contributions may be reviewed as time permits; there is no promised res
 
 - Do not add mandatory sign-up, a server, analytics or ads.
 - Do not change dependencies, signing or the data format without a separate decision.
-- Preserve import of old `OPORA1` backups and Room migrations (current schema v11).
+- Preserve import of old `OPORA1` backups and Room migrations (current schema v12).
 - RU/EN texts must live in resources; do not hardcode Russian strings in the UI.
 - Consider themes, large font and tablet navigation.
 - Material 3 is currently 1.3.2: do not use unavailable Expressive APIs.
