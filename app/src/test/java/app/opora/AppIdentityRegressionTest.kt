@@ -32,10 +32,10 @@ class AppIdentityRegressionTest {
     fun `build config ships the new application id`() {
         assertEquals(applicationId, BuildConfig.APPLICATION_ID)
         assertNotEquals(legacyApplicationId, BuildConfig.APPLICATION_ID)
-        assertEquals("1.1.0-beta", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.1-beta", BuildConfig.VERSION_NAME)
         assertTrue(
             "Code must not decrease below the installed new-id build for in-place updates",
-            BuildConfig.VERSION_CODE >= 5
+            BuildConfig.VERSION_CODE >= 6
         )
     }
 

@@ -31,7 +31,7 @@
     <string name="notif_daily_text">Take a moment to note your mood</string>
     <string name="notif_appointment_title">Appointment: %1$s</string>
 
-    <string name="mood_1">Very difficult</string>
+    <string name="mood_1">Awful</string>
     <string name="mood_2">Difficult</string>
     <string name="mood_3">Okay</string>
     <string name="mood_4">Good</string>

@@ -3,16 +3,16 @@
 A local-first Android app for mood tracking, medication reminders, journaling
 and doctor appointments. No ads, analytics, accounts or mandatory cloud.
 
-**1.1.0-beta · Android 8.0+ · English and Russian**
+**1.1.1-beta · Android 8.0+ · English and Russian**
 
 **Development note:** This project was vibe-coded with AI assistance.
 
 ## Install
 
-**[Download the Android APK](https://github.com/SavaStone/Anchor/releases/download/v1.1.0-beta/Anchor-1.1.0-beta.apk)**
+**[Download the Android APK](https://github.com/SavaStone/Anchor/releases/download/v1.1.1-beta/Anchor-1.1.1-beta.apk)**
 
-1. Open the [release page](https://github.com/SavaStone/Anchor/releases/tag/v1.1.0-beta) on your Android device.
-2. Under **Assets**, download **Anchor-1.1.0-beta.apk**.
+1. Open the [release page](https://github.com/SavaStone/Anchor/releases/tag/v1.1.1-beta) on your Android device.
+2. Under **Assets**, download **Anchor-1.1.1-beta.apk**.
 3. Open the downloaded file. If Android asks, allow your browser or file manager
    to install apps from this source, then confirm installation.
    You can turn that permission off afterward.
@@ -22,7 +22,7 @@ Updates require a matching signing key. Do not uninstall an existing app contain
 personal data without a verified backup.
 
 The release includes `SHA256SUMS.txt` for checking the downloaded file
-(`shasum -a 256 Anchor-1.1.0-beta.apk` on macOS). A checksum detects a mismatched
+(`shasum -a 256 Anchor-1.1.1-beta.apk` on macOS). A checksum detects a mismatched
 download; it is not a substitute for Android's signing-key verification.
 
 **Moving from the old `app.opora` installation:** the Android application ID changed from `app.opora`

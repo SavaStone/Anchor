@@ -16,7 +16,7 @@
         <item quantity="one">check-in</item>
         <item quantity="other">check-ins</item>
     </plurals>
-    <string name="mood_scale_hint">1 — very difficult, 5 — great</string>
+    <string name="mood_scale_hint">1 — awful, 5 — great</string>
     <string name="mood_anxiety_title">Anxiety</string>
     <string name="mood_anxiety_hint">0 — calm, 10 — very strong</string>
     <string name="mood_energy_title">Energy</string>

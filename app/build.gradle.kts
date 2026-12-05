@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Increment the beta build while preserving in-place updates and app data.
-        versionCode = 5
-        versionName = "1.1.0-beta"
+        versionCode = 6
+        versionName = "1.1.1-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

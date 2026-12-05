@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1-beta · December 5, 2026
+
+On the English mood scale, the lowest rating is now **Awful**. All five choices fit in a single row at the default text size on a compact phone. The scale switches to a list for larger text.
+
+Download **Anchor-1.1.1-beta.apk**. This update uses the same signing certificate as the previous release.
+
+APK SHA-256: `992f95c27ce25efaee5bf4a90e7baafbaf522d700bfbd6d45b5b47f38d01d125`
+
 ## 1.1.0-beta · December 5, 2026
 
 Anchor 1.1.0-beta brings the Material You redesign to the main screens and lets you track down a missed medication day without losing your place in the calendar.
