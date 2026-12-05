@@ -51,7 +51,7 @@
     <string name="dose_next">Next: %1$s</string>
     <string name="streak_empty">No full days yet. When every dose of a day is logged, a flame appears.</string>
     <string name="streak_no_data">Flames for days with a complete streak will appear here.</string>
-    <string name="streak_hint">The flame goes out if a day is left unlogged. If that was a mistake, you can restore the day.</string>
+    <string name="streak_hint">The flame goes out if a day is left unlogged. Tap a missed day to restore it.</string>
     <string name="streak_none">no streak</string>
     <string name="resolved_doses">Logged doses</string>
     <string name="stock_low_title">Running low</string>

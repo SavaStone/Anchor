@@ -50,7 +50,7 @@
     <string name="dose_next">Далее: %1$s</string>
     <string name="streak_empty">Полных дней пока нет. Когда все приёмы дня отмечены, появляется огонёк.</string>
     <string name="streak_no_data">Здесь появятся огоньки за дни с полной серией.</string>
-    <string name="streak_hint">Огонёк гаснет, если день остался без отметок. Если это было ошибкой, день можно вернуть.</string>
+    <string name="streak_hint">Огонёк гаснет без отметок. Нажмите на пропущенный день, чтобы восстановить его.</string>
     <string name="streak_none">нет серии</string>
     <string name="resolved_doses">Отмеченные приёмы</string>
     <string name="stock_low_title">Запас заканчивается</string>
