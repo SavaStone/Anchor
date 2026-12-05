@@ -114,9 +114,9 @@ class ReportGenerator(
             val from = generatedAt.minusDays(days.toLong() - 1)
             val moods = repo.moodRange(from, generatedAt).first().sortedBy { it.date }
             val meds = repo.medications().first()
-            val journal = repo.journalEntries().first().filter {
-                it.journalDate() >= from
-            }
+            val journal = if (includeJournal) {
+                repo.journalEntries().first().inReportPeriod(from, generatedAt)
+            } else emptyList()
             val stats = repo.moodStats(moods, generatedAt)
 
             val dir = File(context.filesDir, "reports").apply { mkdirs() }
@@ -473,38 +473,31 @@ class ReportGenerator(
         ))
         entries.sortedByDescending { it.journalDate() }.forEach { entry ->
             val date = entry.journalDate().dayMonth(locale)
-            val snippetPaint = TextPaint(smallPaint)
-            val snippet = StaticLayout.Builder.obtain(
-                entry.body.ifBlank { "—" }.replace('\n', ' '),
-                0,
-                entry.body.ifBlank { "—" }.replace('\n', ' ').length,
-                snippetPaint,
-                (contentWidth - 40f).toInt()
-            )
+            val title = entry.title.ifBlank { text(R.string.pdf_untitled) }
+            val body = entry.body.ifBlank { "—" }.replace('\n', ' ')
+            val width = (contentWidth - 40f).toInt()
+            val heading = StaticLayout.Builder.obtain(title, 0, title.length, bodyBoldPaint, width)
+                .setMaxLines(3)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
+            val snippet = StaticLayout.Builder.obtain(body, 0, body.length, smallPaint, width)
                 .setLineSpacing(0f, 1.15f)
                 .setMaxLines(2)
                 .setEllipsize(TextUtils.TruncateAt.END)
                 .build()
-            val height = 56f + snippet.height + 18f
+            val height = 40f + heading.height + 6f + snippet.height + 18f
             ensureSpace(height)
             val top = y
             val rect = RectF(margin, top, margin + contentWidth, top + height)
-            canvas?.drawRoundRect(rect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = card })
-            canvas?.drawText(date, margin + 20f, top + 30f, tinyPaint)
-            canvas?.drawText(
-                ellipsize(
-                    entry.title.ifBlank { text(R.string.pdf_untitled) },
-                    bodyBoldPaint,
-                    contentWidth - 180f
-                ),
-                margin + 130f,
-                top + 30f,
-                bodyBoldPaint
-            )
-            canvas?.save()
-            canvas?.translate(margin + 20f, top + 44f)
-            snippet.draw(canvas)
-            canvas?.restore()
+            val c = canvas ?: return
+            c.drawRoundRect(rect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = card })
+            c.drawText(date, margin + 20f, top + 28f, tinyPaint)
+            c.save()
+            c.translate(margin + 20f, top + 40f)
+            heading.draw(c)
+            c.translate(0f, heading.height + 6f)
+            snippet.draw(c)
+            c.restore()
             y = top + height + 10f
         }
         y += 10f

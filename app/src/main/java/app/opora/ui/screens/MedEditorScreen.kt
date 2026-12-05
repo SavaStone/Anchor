@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -132,7 +133,8 @@ internal fun stockValidationError(
     context: Context,
     enabled: Boolean,
     countText: String,
-    thresholdText: String
+    thresholdText: String,
+    existingThreshold: Double? = null
 ): String? {
     if (!enabled) return null
     val count = parseAmount(countText)
@@ -149,19 +151,13 @@ internal fun stockValidationError(
     if (threshold != null && count == null) {
         return context.getString(R.string.stock_error_threshold_first)
     }
-    if (count != null && threshold != null && threshold > count) {
+    if (count != null && threshold != null && threshold > count && threshold != existingThreshold) {
         return context.getString(R.string.stock_error_threshold_above)
     }
     return null
 }
 
-/** Ввод остатка: цифры и один десятичный разделитель, не больше двух знаков после запятой. */
-private fun amountInput(value: String): String {
-    val filtered = value.replace('.', ',').filter { it.isDigit() || it == ',' }
-    val parts = filtered.split(',')
-    return if (parts.size == 1) parts[0].take(5)
-    else parts[0].take(5) + "," + parts[1].take(2)
-}
+private val stockAmountInput = Regex("""[0-9]{0,5}([,.][0-9]{0,2})?""")
 
 private val FORMS = listOf(
     "tablet" to R.string.med_editor_form_tablet,
@@ -248,7 +244,7 @@ fun MedEditorScreen(
         hasEndDate.toString(), endDate.toEpochDay().toString(),
         inventoryEnabled.toString(), inventoryCount, refillThreshold,
         active.toString()
-    ).joinToString("|")
+    ).joinToString("") { "${it.length}:$it" }
 
     LaunchedEffect(medId, loadAttempt) {
         val key = medId ?: "new"
@@ -423,7 +419,10 @@ fun MedEditorScreen(
     }
 
     val scheduleValid = !hasEndDate || !endDate.isBefore(startDate)
-    val stockIssue = stockValidationError(context, inventoryEnabled, inventoryCount, refillThreshold)
+    val stockIssue = stockValidationError(
+        context, inventoryEnabled, inventoryCount, refillThreshold,
+        existing?.takeIf { it.inventoryCount != null }?.let { it.refillThreshold ?: DEFAULT_REFILL_THRESHOLD }
+    )
     val canSave = name.isNotBlank() &&
         (scheduleType == "as_needed" || times.isNotEmpty()) &&
         (scheduleType != "weekly" || weekdays.isNotEmpty()) &&
@@ -480,7 +479,7 @@ fun MedEditorScreen(
                             onValueChange = { name = it; error = null },
                             label = { Text(stringResource(R.string.med_editor_name_label)) },
                             placeholder = { Text(stringResource(R.string.med_editor_name_hint)) },
-                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -847,8 +846,10 @@ fun MedEditorScreen(
                                 OutlinedTextField(
                                     value = inventoryCount,
                                     onValueChange = {
-                                        inventoryCount = amountInput(it)
-                                        inventoryTouched = true
+                                        if (stockAmountInput.matches(it)) {
+                                            inventoryCount = it
+                                            inventoryTouched = true
+                                        }
                                     },
                                     label = { Text(stringResource(R.string.stock_remaining)) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -858,7 +859,7 @@ fun MedEditorScreen(
                                 )
                                 OutlinedTextField(
                                     value = refillThreshold,
-                                    onValueChange = { refillThreshold = amountInput(it) },
+                                    onValueChange = { if (stockAmountInput.matches(it)) refillThreshold = it },
                                     label = { Text(stringResource(R.string.stock_threshold)) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,

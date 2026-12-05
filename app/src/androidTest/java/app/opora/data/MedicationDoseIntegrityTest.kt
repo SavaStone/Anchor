@@ -118,4 +118,28 @@ class MedicationDoseIntegrityTest {
             }
         )
     }
+
+    @Test
+    fun medicationEditKeepsSnoozeForUnchangedSlot() = runBlocking {
+        val med = seed()
+        val dose = db.doseDao().forDay(today.toEpochDay()).single()
+        val until = System.currentTimeMillis() + 600_000L
+        db.doseDao().snooze(dose.id, until, System.currentTimeMillis())
+        repo.saveMedication(med.copy(name = "Новое название", timesCsv = "09:00,21:00"))
+        val kept = db.doseDao().byId(dose.id)!!
+        assertEquals(until, kept.snoozeUntil)
+        assertEquals("Новое название", kept.medicationName)
+    }
+
+    @Test
+    fun secondTakenActionKeepsManuallyEditedTime() = runBlocking {
+        val med = seed(stock = 5.0)
+        val dose = db.doseDao().forDay(today.toEpochDay()).single()
+        repo.setDoseStatus(dose.id, "taken")
+        repo.updateDoseTime(dose.id, java.time.LocalTime.of(7, 45))
+        val time = db.doseDao().byId(dose.id)!!.takenAt
+        repo.setDoseStatus(dose.id, "taken")
+        assertEquals(time, db.doseDao().byId(dose.id)!!.takenAt)
+        assertEquals(4.0, db.medicationDao().byId(med.id)!!.inventoryCount!!, 0.0001)
+    }
 }

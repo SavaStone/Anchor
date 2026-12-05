@@ -1,7 +1,5 @@
 package app.opora.ui.components
 
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.contentColorFor
@@ -155,25 +153,6 @@ fun OporaCard(
 }
 
 @Composable
-internal fun AdaptiveHeading(
-    text: String,
-    style: TextStyle,
-    modifier: Modifier = Modifier,
-    color: Color = LocalContentColor.current
-) {
-    BasicText(
-        text = text,
-        modifier = modifier,
-        style = style.copy(color = color),
-        maxLines = if (text.any { it.isWhitespace() }) 3 else 1,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            maxFontSize = style.fontSize
-        )
-    )
-}
-
-@Composable
 fun ScreenTitle(
     title: String,
     modifier: Modifier = Modifier,
@@ -208,7 +187,7 @@ fun ScreenTitle(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(Modifier.weight(1f)) {
-                    AdaptiveHeading(
+                    Text(
                         text = title,
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,

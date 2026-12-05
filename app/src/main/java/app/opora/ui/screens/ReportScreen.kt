@@ -32,7 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +59,9 @@ import app.opora.R
 import app.opora.ui.theme.OporaIconSize
 import app.opora.reports.ReportGenerator
 import app.opora.data.OporaRepository
-import app.opora.data.db.journalDate
+import app.opora.reports.inReportPeriod
+import app.opora.reports.summarizeReport
+import app.opora.ui.components.LoadingState
 import app.opora.data.prefs.SettingsRepository
 import app.opora.ui.LocalAppContainer
 import app.opora.ui.components.IconTextRow
@@ -70,10 +72,12 @@ import app.opora.ui.components.ScreenTitle
 import app.opora.ui.components.SectionHeader
 import app.opora.domain.dateTime
 import app.opora.domain.formatDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 private val ReportFileSaver = Saver<File?, String>(
     save = { it?.absolutePath.orEmpty() },
@@ -91,44 +95,28 @@ fun ReportScreen(
     val appName = context.getString(R.string.app_name)
     val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
-    val moodsFlow = remember { repository.moodEntries() }
-    val allMoods by moodsFlow.collectAsState(initial = emptyList())
-    val journalFlow = remember { repository.journalEntries() }
-    val allJournal by journalFlow.collectAsState(initial = emptyList())
-    var days by rememberSaveable { mutableStateOf(30) }
-    var includeJournal by rememberSaveable { mutableStateOf(false) }
+    var selectedDays by rememberSaveable { mutableStateOf<Int?>(30) }
+    var journalPreference by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var includeSymptoms by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var shareError by remember { mutableStateOf("") }
     var file by rememberSaveable(stateSaver = ReportFileSaver) { mutableStateOf<File?>(null) }
 
-    val dosesFlow = remember(days) { repository.doseHistory(days) }
-    val periodDoses by dosesFlow.collectAsState(initial = emptyList())
     val today = LocalDate.now()
-    val from = today.minusDays(days.toLong() - 1)
-    val periodMoods = allMoods.filter { it.date >= from.toEpochDay() }
-    val periodJournal = allJournal.filter {
-        val date = it.journalDate()
-        date >= from && date <= today
+    val from = selectedDays?.let { today.minusDays(it.toLong() - 1) } ?: LocalDate.MIN
+    val summary = key(repository, from, today) {
+        remember {
+            combine(
+                repository.moodRange(from, today),
+                repository.doseHistory(from, today),
+                repository.journalEntries()
+            ) { moods, doses, journal ->
+                summarizeReport(moods, doses, journal.inReportPeriod(from, today))
+            }.flowOn(Dispatchers.Default)
+        }.collectAsState(initial = null).value
     }
-    val average = periodMoods.map { it.mood }.average().takeIf { !it.isNaN() }
-    val hasData = periodMoods.isNotEmpty() || periodDoses.isNotEmpty() ||
-        periodJournal.isNotEmpty()
-    // Записи дневника — единственные данные за период: без них отчёт пуст,
-    // поэтому включаем их сразу. Пользователь может выключить тумблер.
-    LaunchedEffect(days, periodMoods.size, periodDoses.size, periodJournal.size) {
-        if (periodMoods.isEmpty() && periodDoses.isEmpty() && periodJournal.isNotEmpty()) {
-            includeJournal = true
-        }
-    }
-
-    val allTimeDays = allMoods.minOfOrNull { it.date }?.let { earliest ->
-        (ChronoUnit.DAYS.between(LocalDate.ofEpochDay(earliest), LocalDate.now()) + 1)
-            .toInt()
-            .coerceAtLeast(1)
-    }
-    val allTimeTarget = allTimeDays?.takeIf { it > 30 && it != 90 && it != 180 }
+    val includeJournal = journalPreference ?: (summary?.journalOnly == true)
 
     fun discardGeneratedReport() {
         val previous = file
@@ -209,11 +197,11 @@ fun ReportScreen(
         }
         item { SectionHeader(stringResource(R.string.report_period)) }
         item {
-            val periodOptions = listOfNotNull(
+            val periodOptions = listOf(
                 30 to pluralStringResource(R.plurals.days, 30, 30),
                 90 to pluralStringResource(R.plurals.days, 90, 90),
                 180 to pluralStringResource(R.plurals.days, 180, 180),
-                allTimeTarget?.let { it to stringResource(R.string.report_period_all) }
+                null to stringResource(R.string.report_period_all)
             )
             // Ровная сетка 2×2: одиночная «сирота» в FlowRow выглядела случайной.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,17 +209,17 @@ fun ReportScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowOptions.forEach { (value, label) ->
                             FilterChip(
-                                selected = days == value,
+                                selected = selectedDays == value,
                                 onClick = {
-                                    if (days != value) {
-                                        days = value
+                                    if (selectedDays != value) {
+                                        selectedDays = value
                                         discardGeneratedReport()
                                     }
                                 },
                                 label = {
-                                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(label)
                                 },
-                                leadingIcon = if (days == value) {
+                                leadingIcon = if (selectedDays == value) {
                                     {
                                         Icon(
                                             Icons.Outlined.Check,
@@ -243,13 +231,14 @@ fun ReportScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        if (hasData) {
+        if (summary == null) {
+            item { LoadingState() }
+        } else if (summary.hasData) {
             item {
                 OporaCard {
                     Column {
@@ -262,10 +251,10 @@ fun ReportScreen(
                                 R.string.report_mood_summary,
                                 pluralStringResource(
                                     R.plurals.mood_marks,
-                                    periodMoods.size,
-                                    periodMoods.size
+                                    summary.moodCount,
+                                    summary.moodCount
                                 ),
-                                average?.let { formatDecimal(it, locale) }
+                                summary.averageMood?.let { formatDecimal(it, locale) }
                                     ?: stringResource(R.string.common_dash)
                             ),
                             style = MaterialTheme.typography.bodySmall,
@@ -281,8 +270,8 @@ fun ReportScreen(
                                 R.string.report_doses_summary,
                                 pluralStringResource(
                                     R.plurals.doses,
-                                    periodDoses.size,
-                                    periodDoses.size
+                                    summary.doseCount,
+                                    summary.doseCount
                                 )
                             ),
                             style = MaterialTheme.typography.bodySmall,
@@ -299,7 +288,7 @@ fun ReportScreen(
                             subtitle = stringResource(R.string.report_include_journal_hint),
                             checked = includeJournal,
                             onChange = {
-                                includeJournal = it
+                                journalPreference = it
                                 discardGeneratedReport()
                             }
                         )
@@ -323,7 +312,9 @@ fun ReportScreen(
                             busy = true
                             error = ""
                             val previous = file
-                            val genDays = days
+                            val selection = selectedDays
+                            val genDays = selection ?: (today.toEpochDay() - checkNotNull(summary.firstDay) + 1)
+                                .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
                             val genJournal = includeJournal
                             val genSymptoms = includeSymptoms
                             scope.launch {
@@ -334,7 +325,7 @@ fun ReportScreen(
                                     if (generated != previous) {
                                         if (previous != null) runCatching { previous.delete() }
                                     }
-                                    if (genDays == days && genJournal == includeJournal && genSymptoms == includeSymptoms) {
+                                    if (selection == selectedDays && genJournal == (journalPreference ?: summary.journalOnly) && genSymptoms == includeSymptoms) {
                                         file = generated
                                     } else {
                                         runCatching { generated.delete() }
@@ -346,7 +337,7 @@ fun ReportScreen(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy
+                        enabled = !busy && (includeJournal || !summary.journalOnly)
                     ) {
                         Icon(Icons.Outlined.PictureAsPdf, contentDescription = null)
                         Spacer(Modifier.width(OporaSpacing.s))
@@ -435,20 +426,17 @@ fun ReportScreen(
                     EmptyState(
                         icon = Icons.Outlined.PictureAsPdf,
                         title = stringResource(R.string.report_empty_title),
-                        body = if (allMoods.isEmpty()) {
+                        body = if (selectedDays == null) {
                             stringResource(R.string.report_empty_no_data)
                         } else {
                             stringResource(R.string.report_empty_period)
                         },
-                        actionLabel = if (allTimeTarget != null) {
+                        actionLabel = if (selectedDays != null) {
                             stringResource(R.string.report_period_all_action)
                         } else null,
-                        onAction = allTimeTarget?.let { target ->
-                            {
-                                days = target
-                                discardGeneratedReport()
-                            }
-                        }
+                        onAction = if (selectedDays != null) {
+                            { selectedDays = null; discardGeneratedReport() }
+                        } else null
                     )
                 }
             }

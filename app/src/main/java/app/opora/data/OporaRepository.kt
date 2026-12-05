@@ -190,11 +190,10 @@ class OporaRepository(
         doseDao.observeDay(date.toEpochDay())
 
     fun doseHistory(days: Int = 30, today: LocalDate = LocalDate.now()): Flow<List<DoseLogEntity>> =
-        doseDao.observeRange(
-            // Ровно [days] календарных дней включая сегодня.
-            today.minusDays((days - 1).coerceAtLeast(0).toLong()).toEpochDay(),
-            today.toEpochDay()
-        )
+        doseHistory(today.minusDays((days.coerceAtLeast(1) - 1).toLong()), today)
+
+    fun doseHistory(from: LocalDate, to: LocalDate): Flow<List<DoseLogEntity>> =
+        doseDao.observeRange(from.toEpochDay(), to.toEpochDay())
 
     fun dosesForMedication(id: String): Flow<List<DoseLogEntity>> =
         doseDao.observeForMedication(id)
@@ -279,35 +278,45 @@ class OporaRepository(
             .mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }
             .distinct().sorted()
         val now = System.currentTimeMillis()
-        val current = medDao.byId(med.id)
-        val inventory = when {
-            current == null -> med.inventoryCount
-            med.inventoryCount == null -> null
-            // Поле не трогали — сохраняем актуальный запас, даже если он
-            // изменился, пока редактор был открыт.
-            !inventoryEdited -> current.inventoryCount
-            // Пользователь явно ввёл значение, в том числе равное загруженному:
-            // его нельзя отбрасывать как «неизменённое».
-            else -> med.inventoryCount
-        }
-        val clean = med.copy(
-            timesCsv = times.joinToString(",") { it.hhmm() }.ifBlank { "09:00" },
-            startDate = if (med.startDate <= 0) LocalDate.now().toEpochDay() else med.startDate,
-            inventoryCount = inventory,
-            // Активное лекарство не может оставаться прекращённым: тумблер
-            // в редакторе скорее снимает паузу, чем отменяет приём.
-            discontinuedAt = if (med.active) null else med.discontinuedAt,
-            discontinuedReason = if (med.active) "" else med.discontinuedReason,
-            updatedAt = now
-        )
-        // Пересобираем только сегодняшние ожидающие дозы. Вчерашняя
-        // неотмеченная доза — история, её удаление теряло запись.
-        val todayEpoch = LocalDate.now().toEpochDay()
-        val stale = doseDao.pendingForMedicationFrom(clean.id, todayEpoch)
-        db.withTransaction {
-            medDao.upsert(clean)
-            doseDao.deletePendingForMedicationFrom(clean.id, todayEpoch)
-            recordPauseTransition(current, clean, now)
+        val (clean, stale) = ensureMutex.withLock {
+            db.withTransaction {
+                val current = medDao.byId(med.id)
+                val inventory = when {
+                    current == null -> med.inventoryCount
+                    med.inventoryCount == null -> null
+                    // Поле не трогали — сохраняем актуальный запас, даже если он
+                    // изменился, пока редактор был открыт.
+                    !inventoryEdited -> current.inventoryCount
+                    // Пользователь явно ввёл значение, в том числе равное загруженному:
+                    // его нельзя отбрасывать как «неизменённое».
+                    else -> med.inventoryCount
+                }
+                val clean = med.copy(
+                    timesCsv = times.joinToString(",") { it.hhmm() }.ifBlank { "09:00" },
+                    startDate = if (med.startDate <= 0) LocalDate.now().toEpochDay() else med.startDate,
+                    inventoryCount = inventory,
+                    // Активное лекарство не может оставаться прекращённым: тумблер
+                    // в редакторе скорее снимает паузу, чем отменяет приём.
+                    discontinuedAt = if (med.active) null else med.discontinuedAt,
+                    discontinuedReason = if (med.active) "" else med.discontinuedReason,
+                    updatedAt = now
+                )
+                val pending = doseDao.pendingForMedicationFrom(clean.id, LocalDate.now().toEpochDay())
+                val slotTimes = MedSchedule.parseTimes(clean).map { it.hhmm() }.toSet()
+                val (keep, stale) = pending.partition { dose ->
+                    if (dose.isPrn) clean.active && clean.scheduleType == "as_needed"
+                    else dose.scheduledTime in slotTimes && MedSchedule.isScheduledOn(clean, LocalDate.ofEpochDay(dose.scheduledDate))
+                }
+                medDao.upsert(clean)
+                stale.forEach { doseDao.deletePendingById(it.id) }
+                keep.forEach { dose ->
+                    if (dose.medicationName != clean.name || dose.color != clean.color || dose.dosage != clean.dosage) {
+                        doseDao.upsert(dose.copy(medicationName = clean.name, color = clean.color, dosage = clean.dosage, updatedAt = now))
+                    }
+                }
+                recordPauseTransition(current, clean, now)
+                clean to stale
+            }
         }
         stale.forEach {
             Notify.cancel(context, it.id)
@@ -346,12 +355,19 @@ class OporaRepository(
     }
 
     suspend fun deleteMedication(id: String) {
-        // Cancel before the row disappears: scheduleAll() can only see existing meds.
+        val pending = ensureMutex.withLock {
+            db.withTransaction {
+                val rows = doseDao.pendingForMedication(id)
+                doseDao.deletePendingForMedication(id)
+                medDao.delete(id)
+                rows
+            }
+        }
         alarms.cancelMedication(id)
-        // Показанное напоминание пережило бы удаление лекарства.
-        doseDao.pendingForMedication(id).forEach { Notify.cancel(context, it.id) }
-        doseDao.deletePendingForMedication(id)
-        medDao.delete(id)
+        pending.forEach {
+            Notify.cancel(context, it.id)
+            alarms.cancelSnooze(it.id)
+        }
         Notify.cancelRefill(context, id)
         alarms.scheduleAll()
     }
@@ -466,66 +482,74 @@ class OporaRepository(
 
     suspend fun setDoseStatus(logId: String, status: String, note: String = "") =
         doseStatusMutex.withLock {
-            val log = doseDao.byId(logId) ?: return@withLock
-            val med = medDao.byId(log.medicationId)
-            // Прекращённое или удалённое лекарство не должно снова получить
-            // ожидающую дозу: «Вернуть в ожидание» иначе воскрешало бы её.
-            if (status == "pending" && (med == null || med.discontinuedAt != null)) {
-                return@withLock
-            }
-            val wasTaken = log.status == "taken"
-            val nowTaken = status == "taken"
-            val now = System.currentTimeMillis()
-            var deducted = log.stockDeducted
-            if (wasTaken != nowTaken) {
-                if (nowTaken) {
-                    deducted = if (med?.inventoryCount != null) {
-                        // Списываем по снимку дозы в записи приёма: если лекарство
-                        // отредактировали позже, старый приём всё равно был на прежнюю дозу.
-                        val before = med.inventoryCount
-                        val amount = doseUnitsFor(log.dosage.ifBlank { med.dosage })
-                        doseDao.decrementInventory(med.id, amount, now)
-                        val updated = medDao.byId(med.id) ?: med
-                        val after = updated.inventoryCount ?: before
-                        val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
-                        // Повторные приёмы при уже низком запасе не должны слать
-                        // уведомление каждый раз — только момент пересечения порога.
-                        if (before > threshold && after <= threshold) notifyRefill(updated)
-                        (before - after).coerceAtLeast(0.0)
-                    } else {
-                        // Запас не учитывается — при отмене возвращать нечего.
-                        0.0
-                    }
-                } else {
-                    if (med?.inventoryCount != null) {
-                        // Возвращаем ровно то, что было списано. Если запас был
-                        // меньше дозы, списание упёрлось в ноль — полная доза
-                        // создала бы запас из воздуха. null — запись старого формата.
-                        val restore = log.stockDeducted
-                            ?: doseUnitsFor(log.dosage.ifBlank { med.dosage })
-                        if (restore > 0.0) doseDao.incrementInventory(med.id, restore, now)
-                        val updated = medDao.byId(med.id) ?: med
-                        val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
-                        if ((updated.inventoryCount ?: 0.0) > threshold) {
-                            Notify.cancelRefill(context, updated.id)
-                        }
-                    }
-                    deducted = 0.0
+            var refillToPost: MedicationEntity? = null
+            var refillToCancel: String? = null
+            val updated = db.withTransaction {
+                val log = doseDao.byId(logId) ?: return@withTransaction false
+                val med = medDao.byId(log.medicationId)
+                // Прекращённое или удалённое лекарство не должно снова получить
+                // ожидающую дозу: «Вернуть в ожидание» иначе воскрешало бы её.
+                if (status == "pending" && (med == null || med.discontinuedAt != null)) {
+                    return@withTransaction false
                 }
-            }
-            doseDao.upsert(
-                log.copy(
-                    status = status,
-                    takenAt = if (nowTaken) now else null,
-                    snoozeUntil = null,
-                    note = note.ifBlank { log.note },
-                    stockDeducted = deducted,
-                    updatedAt = now
+                val wasTaken = log.status == "taken"
+                val nowTaken = status == "taken"
+                val now = System.currentTimeMillis()
+                var deducted = log.stockDeducted
+                if (wasTaken != nowTaken) {
+                    if (nowTaken) {
+                        deducted = if (med?.inventoryCount != null) {
+                            // Списываем по снимку дозы в записи приёма: если лекарство
+                            // отредактировали позже, старый приём всё равно был на прежнюю дозу.
+                            val before = med.inventoryCount
+                            val amount = doseUnitsFor(log.dosage.ifBlank { med.dosage })
+                            doseDao.decrementInventory(med.id, amount, now)
+                            val updated = medDao.byId(med.id) ?: med
+                            val after = updated.inventoryCount ?: before
+                            val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
+                            // Повторные приёмы при уже низком запасе не должны слать
+                            // уведомление каждый раз — только момент пересечения порога.
+                            if (before > threshold && after <= threshold) refillToPost = updated
+                            (before - after).coerceAtLeast(0.0)
+                        } else {
+                            // Запас не учитывается — при отмене возвращать нечего.
+                            0.0
+                        }
+                    } else {
+                        if (med?.inventoryCount != null) {
+                            // Возвращаем ровно то, что было списано. Если запас был
+                            // меньше дозы, списание упёрлось в ноль — полная доза
+                            // создала бы запас из воздуха. null — запись старого формата.
+                            val restore = log.stockDeducted
+                                ?: doseUnitsFor(log.dosage.ifBlank { med.dosage })
+                            if (restore > 0.0) doseDao.incrementInventory(med.id, restore, now)
+                            val updated = medDao.byId(med.id) ?: med
+                            val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
+                            if ((updated.inventoryCount ?: 0.0) > threshold) {
+                                refillToCancel = updated.id
+                            }
+                        }
+                        deducted = 0.0
+                    }
+                }
+                doseDao.upsert(
+                    log.copy(
+                        status = status,
+                        takenAt = if (nowTaken) log.takenAt ?: now else null,
+                        snoozeUntil = null,
+                        note = note.ifBlank { log.note },
+                        stockDeducted = deducted,
+                        updatedAt = now
+                    )
                 )
-            )
+                true
+            }
+            if (!updated) return@withLock
+            refillToPost?.let { notifyRefill(it) }
+            refillToCancel?.let { Notify.cancelRefill(context, it) }
             if (status != "pending") {
-                Notify.cancel(context, log.id)
-                alarms.cancelSnooze(log.id)
+                Notify.cancel(context, logId)
+                alarms.cancelSnooze(logId)
             }
         }
 
@@ -551,11 +575,12 @@ class OporaRepository(
     }
 
     suspend fun logPrn(medicationId: String, note: String = "", at: LocalDateTime = LocalDateTime.now()) {
-        val med = medDao.byId(medicationId) ?: return
         val now = System.currentTimeMillis()
-        val before = med.inventoryCount
-        var deducted = 0.0
-        db.withTransaction {
+        val previous = db.withTransaction {
+            val med = medDao.byId(medicationId) ?: return@withTransaction null
+            if (!med.active || med.scheduleType != "as_needed") return@withTransaction null
+            val before = med.inventoryCount
+            var deducted = 0.0
             if (before != null) {
                 val amount = doseUnitsFor(med.dosage)
                 doseDao.decrementInventory(med.id, amount, now)
@@ -582,9 +607,11 @@ class OporaRepository(
                     updatedAt = now
                 )
             )
-        }
+            med
+        } ?: return
+        val before = previous.inventoryCount
         if (before != null) {
-            val updated = medDao.byId(med.id)
+            val updated = medDao.byId(previous.id)
             val after = updated?.inventoryCount ?: before
             val threshold = updated?.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
             if (before > threshold && after <= threshold) {
@@ -594,9 +621,9 @@ class OporaRepository(
     }
 
     /** Меняет фактическое время уже записанного приёма. */
-    suspend fun updateDoseTime(logId: String, time: LocalTime) {
-        val log = doseDao.byId(logId) ?: return
-        if (log.status != "taken") return
+    suspend fun updateDoseTime(logId: String, time: LocalTime) = db.withTransaction {
+        val log = doseDao.byId(logId) ?: return@withTransaction
+        if (log.status != "taken") return@withTransaction
         val now = System.currentTimeMillis()
         val date = LocalDate.ofEpochDay(log.scheduledDate)
         val at = date.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -613,10 +640,10 @@ class OporaRepository(
 
     /** Удаляет ошибочно записанный PRN-приём и возвращает единицу запаса. */
     suspend fun deletePrnDose(logId: String) {
-        val log = doseDao.byId(logId) ?: return
-        if (!log.isPrn) return
         val now = System.currentTimeMillis()
-        db.withTransaction {
+        val log = db.withTransaction {
+            val log = doseDao.byId(logId) ?: return@withTransaction null
+            if (!log.isPrn) return@withTransaction null
             // Удаляем первыми: при двойном нажатии второй вызов получит 0
             // и не вернёт запас повторно.
             val deleted = doseDao.deleteById(logId)
@@ -630,7 +657,8 @@ class OporaRepository(
                     doseDao.incrementInventory(log.medicationId, restore, now)
                 }
             }
-        }
+            log
+        } ?: return
         if (log.status == "taken") {
             val med = medDao.byId(log.medicationId)
             if (med?.inventoryCount != null && med.refillThreshold != null &&

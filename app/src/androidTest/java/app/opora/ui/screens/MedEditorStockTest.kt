@@ -45,4 +45,9 @@ class MedEditorStockTest {
     fun disabledStockIgnoresEmptyFields() {
         assertNull(stockValidationError(context, enabled = false, countText = "", thresholdText = ""))
     }
+
+    @Test
+    fun existingReminderThresholdRemainsValidWhenStockRunsLow() {
+        assertNull(stockValidationError(context, true, "3", "7", existingThreshold = 7.0))
+    }
 }

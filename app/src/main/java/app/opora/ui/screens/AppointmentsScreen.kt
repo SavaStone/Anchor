@@ -532,7 +532,8 @@ internal fun AppointmentEditorDialog(
         dismissLabel = stringResource(R.string.appointments_cancel),
         onConfirm = ::save
     ) {
-        Column(Modifier.fillMaxWidth()) {                OutlinedTextField(
+        Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
                     value = title,
                     onValueChange = {
                         title = it
@@ -543,7 +544,6 @@ internal fun AppointmentEditorDialog(
                         Text(stringResource(R.string.appointments_field_title_hint))
                     },
                     modifier = Modifier.fillMaxWidth().formDialogField(),
-                    singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 Spacer(Modifier.height(8.dp))

@@ -22,6 +22,14 @@ class DoseAmountTest {
     }
 
     @Test
+    fun strengthWithPackagingOrConcentrationDoesNotMultiplyStockDeduction() {
+        assertEquals(1.0, doseUnitsFor("25 мг/мл"), 0.0001)
+        assertEquals(1.0, doseUnitsFor("25 mg per tablet"), 0.0001)
+        assertEquals(2.0, doseUnitsFor("2 таблетки по 25 мг"), 0.0001)
+        assertEquals(null, parseAmount("Infinity"))
+    }
+
+    @Test
     fun countUnitsAreSubtracted() {
         assertEquals(1.0, doseUnitsFor("1 капля"), 0.0001)
         assertEquals(10.0, doseUnitsFor("10 капель"), 0.0001)

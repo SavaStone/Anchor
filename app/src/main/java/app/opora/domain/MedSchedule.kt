@@ -58,7 +58,7 @@ object MedSchedule {
     }
 
     fun nextOccurrence(med: MedicationEntity, after: LocalDateTime): LocalDateTime? {
-        val start = after.toLocalDate()
+        val start = maxOf(after.toLocalDate(), LocalDate.ofEpochDay(med.startDate))
         // Интервал в редакторе — до 90 дней; 60-дневного окна не хватало,
         // и подсказка «далее» пропадала у редких схем.
         for (offset in 0..120L) {
@@ -71,7 +71,7 @@ object MedSchedule {
 
     /** Next occurrence of one specific time slot (e.g. the 21:00 dose). */
     fun nextForTime(med: MedicationEntity, time: LocalTime, after: LocalDateTime): LocalDateTime? {
-        val start = after.toLocalDate()
+        val start = maxOf(after.toLocalDate(), LocalDate.ofEpochDay(med.startDate))
         for (offset in 0..120L) {
             val day = start.plusDays(offset)
             if (!isScheduledOn(med, day)) continue

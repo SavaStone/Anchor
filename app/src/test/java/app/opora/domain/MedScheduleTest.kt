@@ -147,4 +147,13 @@ class MedScheduleTest {
         assertEquals(now.toLocalDate().atTime(21, 0), MedSchedule.nextOccurrenceToday(m, now))
         assertNull(MedSchedule.nextOccurrenceToday(m, now.toLocalDate().atTime(22, 0)))
     }
+
+    @Test
+    fun bothReminderAndPreviewFindCoursesStartingMoreThan120DaysAhead() {
+        val course = med()
+        val now = start.minusDays(200).atTime(12, 0)
+        val time = LocalTime.of(9, 0)
+        assertEquals(start.atTime(time), MedSchedule.nextForTime(course, time, now))
+        assertEquals(start.atTime(time), MedSchedule.nextOccurrence(course, now))
+    }
 }

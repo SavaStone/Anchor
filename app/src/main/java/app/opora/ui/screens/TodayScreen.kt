@@ -2,7 +2,6 @@ package app.opora.ui.screens
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
-import app.opora.ui.components.AdaptiveHeading
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalDensity
@@ -382,7 +381,10 @@ private fun HeaderDate(
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
         Text(date.weekdayDate(locale), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
-        AdaptiveHeading(stringResource(R.string.tab_today), style = MaterialTheme.typography.displaySmall,
+        val titleStyle = if (LocalDensity.current.fontScale >= 1.5f) {
+            MaterialTheme.typography.headlineLarge
+        } else MaterialTheme.typography.displaySmall
+        Text(stringResource(R.string.tab_today), style = titleStyle,
             modifier = Modifier.semantics { heading() })
     }
 }
@@ -428,7 +430,7 @@ private fun MoodCheckInCard(
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.home_block_mood), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
-                    AdaptiveHeading(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
+                    Text(stringResource(current?.let { moodLevel(it).labelRes } ?: R.string.mood_scale_title),
                         style = MaterialTheme.typography.headlineMedium)
                 }
                 if (current != null && LocalDensity.current.fontScale < 1.3f) {

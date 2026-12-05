@@ -1,5 +1,8 @@
 package app.opora.ui.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -23,6 +26,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -95,6 +100,33 @@ class JournalSearchAndPinTest {
         val saved = runBlocking { repo.journalEntry(entry.id) }
         assertEquals("a", saved?.title)
         assertEquals("b|c", saved?.body)
+    }
+
+    @Test
+    fun longTitleWrapsAndIsSavedBeforeOpeningMood() {
+        val title = "Длинный заголовок записи в дневнике ".repeat(4).trimEnd()
+        val vm = JournalViewModel(repo)
+        val savedAtNavigation = java.util.concurrent.atomic.AtomicReference<String?>()
+        compose.setContent {
+            OporaTheme {
+                JournalEditorScreen(null, vm, onClose = {}, onOpenMood = { _, _ ->
+                    savedAtNavigation.set(runBlocking { db.journalDao().getAll().singleOrNull()?.title })
+                })
+            }
+        }
+        val label = TestStrings.get(R.string.journal_title_field_a11y)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        val field = compose.onNodeWithContentDescription(label)
+        field.performTextReplacement(title)
+        val layouts = mutableListOf<TextLayoutResult>()
+        val action = field.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+        assertTrue(action.action!!.invoke(layouts))
+        assertTrue(layouts.single().lineCount > 1)
+        assertFalse(layouts.single().hasVisualOverflow)
+        compose.onNodeWithText(TestStrings.get(R.string.mood_mark_action)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { savedAtNavigation.get() == title }
     }
 
     @Test

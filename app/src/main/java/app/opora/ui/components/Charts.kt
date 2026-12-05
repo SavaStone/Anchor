@@ -91,6 +91,7 @@ fun LineTrend(
             .drawWithCache {
                 val w = size.width
                 val h = size.height
+                val verticalInset = minOf(4.dp.toPx(), h / 2f)
                 val range = (maxValue - minValue).coerceAtLeast(0.001f)
                 val gridStroke = 1.dp.toPx()
                 val offsets = if (sorted.size >= 2) {
@@ -98,7 +99,7 @@ fun LineTrend(
                         val day = ChronoUnit.DAYS.between(startDate, date).toInt().coerceIn(0, span)
                         val x = w * day / span.toFloat()
                         val y = h - (value - minValue) / range * h
-                        Offset(x, y.coerceIn(4.dp.toPx(), h - 4.dp.toPx()))
+                        Offset(x, y.coerceIn(verticalInset, h - verticalInset))
                     }
                 } else {
                     emptyList()
@@ -176,7 +177,7 @@ fun MoodTrendChart(
     val today = endDate ?: rememberedToday
     val start = today.minusDays(days.toLong() - 1)
     val points = remember(entries, days, today) {
-        entries.filter { it.date >= start.toEpochDay() && it.date <= today.toEpochDay() }
+        entries.filter { it.date in start.toEpochDay()..today.toEpochDay() && it.date <= today.toEpochDay() }
             .map { LocalDate.ofEpochDay(it.date) to it.mood.toFloat() }
     }
     val context = LocalContext.current
@@ -236,7 +237,7 @@ fun AnxietyTrendChart(
     val today = endDate ?: rememberedToday
     val start = today.minusDays(days.toLong() - 1)
     val points = remember(entries, days, today) {
-        entries.filter { it.date >= start.toEpochDay() && it.anxiety != null }
+        entries.filter { it.date in start.toEpochDay()..today.toEpochDay() && it.anxiety != null }
             .map { LocalDate.ofEpochDay(it.date) to it.anxiety!!.toFloat() }
     }
     val context = LocalContext.current

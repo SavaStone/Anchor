@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 
 internal enum class Chapter { Today, Mood, Medication, Journal, More }
@@ -47,18 +49,25 @@ internal fun ChapterHeader(title: String, chapter: Chapter, modifier: Modifier =
     )
     Surface(modifier.fillMaxWidth(), shape = corners, color = paper, contentColor = ink) {
         BoxWithConstraints {
-            val showArt = maxWidth >= 304.dp && LocalDensity.current.fontScale < 1.3f
             val artSize = if (isToday && maxWidth >= 380.dp) 96.dp else 72.dp
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val titleStyle = if (density.fontScale >= 1.5f) {
+                MaterialTheme.typography.headlineLarge
+            } else MaterialTheme.typography.displaySmall
+            val showArt = maxWidth >= 304.dp && density.fontScale < 1.3f &&
+                measurer.measure(title, style = titleStyle, softWrap = false).size.width <=
+                with(density) { (maxWidth - 40.dp - 12.dp - artSize).roundToPx() }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = if (isToday) 124.dp else 92.dp)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AdaptiveHeading(
+                Text(
                     text = title,
                     modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.displaySmall,
+                    style = titleStyle,
                     color = ink
                 )
                 if (showArt) ChapterArt(chapter, Modifier.size(artSize))

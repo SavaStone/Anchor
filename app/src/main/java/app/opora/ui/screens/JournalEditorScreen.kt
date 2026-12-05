@@ -82,6 +82,7 @@ import app.opora.R
 import app.opora.data.db.JournalEntity
 import app.opora.data.db.MoodEntity
 import app.opora.data.db.journalDate
+import app.opora.domain.distinctJournalTags
 import app.opora.domain.hhmm
 import app.opora.domain.moodLevel
 import app.opora.domain.parseKeys
@@ -228,16 +229,16 @@ fun JournalEditorScreen(
         true
     }
 
-    fun requestClose() {
-        if (closing) return
+    fun leaveEditor(navigate: () -> Unit) {
+        if (closing || deleting) return
         closing = true
         if (deleted) {
-            onClose()
+            navigate()
             return
         }
         scope.launch {
             if (!loaded) {
-                onClose()
+                navigate()
                 return@launch
             }
             saving = true
@@ -245,11 +246,11 @@ fun JournalEditorScreen(
             // записи не игнорируется и не закрывает экран дважды.
             val ok = persist()
             saving = false
-            if (ok) onClose() else closing = false
+            if (ok) navigate() else closing = false
         }
     }
 
-    ImeBackHandler { requestClose() }
+    ImeBackHandler { leaveEditor(onClose) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -299,11 +300,10 @@ fun JournalEditorScreen(
         }
     }
 
-    val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    val tags = remember(tagsText) { distinctJournalTags(parseKeys(tagsText)) }
 
     fun updateTags(items: Collection<String>) {
-        tagsText = items.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-            .joinToString(", ")
+        tagsText = distinctJournalTags(items).joinToString(", ")
     }
 
     if (loadFailed) {
@@ -345,7 +345,7 @@ fun JournalEditorScreen(
             val compact = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.3f
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { requestClose() }) {
+                    IconButton(onClick = { leaveEditor(onClose) }) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.journal_back)
@@ -381,7 +381,7 @@ fun JournalEditorScreen(
                             )
                         }
                     }
-                    TextButton(onClick = { requestClose() }) {
+                    TextButton(onClick = { leaveEditor(onClose) }) {
                         Text(stringResource(R.string.journal_done))
                     }
                 }
@@ -418,7 +418,7 @@ fun JournalEditorScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 decorationBox = { innerTextField ->
                     Box {
                         if (title.isEmpty()) {
@@ -528,22 +528,21 @@ fun JournalEditorScreen(
             date = entryDay,
             entries = dayMoods,
             labels = state.tagLabels,
-            onAdd = { onOpenMood(entryDay, null) },
-            onEdit = { onOpenMood(entryDay, it) }
+            onAdd = { leaveEditor { onOpenMood(entryDay, null) } },
+            onEdit = { id -> leaveEditor { onOpenMood(entryDay, id) } }
         )
     }
 
     if (showTagDialog) {
+        val additions = parseKeys(tagDraft)
         FormDialog(
             title = stringResource(R.string.journal_add_tag),
             onDismissRequest = { showTagDialog = false },
             confirmLabel = stringResource(R.string.journal_add),
-            confirmEnabled = tagDraft.isNotBlank(),
+            confirmEnabled = additions.isNotEmpty(),
             dismissLabel = stringResource(R.string.journal_cancel),
             onConfirm = {
-                val additions = tagDraft.split(",").map { it.trim() }
-                    .filter { it.isNotBlank() }
-                if (additions.isNotEmpty()) updateTags(tags + additions)
+                updateTags(tags + additions)
                 showTagDialog = false
             }
         ) {
@@ -628,22 +627,20 @@ private fun DayStateCard(
             val canEdit = !date.isAfter(LocalDate.now())
             val context = LocalContext.current
             val resolvedLabels = remember(labels, context) { resolvedTagLabels(context, labels) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(
-                    stringResource(R.string.journal_day_state),
-                    subtitle = stringResource(R.string.journal_day_state_hint),
-                    modifier = Modifier.weight(1f)
-                )
-                if (entries.isEmpty() && canEdit) {
-                    FilledTonalButton(onClick = onAdd) {
-                        Icon(
-                            Icons.Outlined.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(OporaIconSize.inline)
-                        )
-                        Spacer(Modifier.size(5.dp))
-                        Text(stringResource(R.string.mood_mark_action))
-                    }
+            SectionHeader(
+                stringResource(R.string.journal_day_state),
+                subtitle = stringResource(R.string.journal_day_state_hint)
+            )
+            if (entries.isEmpty() && canEdit) {
+                Spacer(Modifier.height(OporaSpacing.s))
+                FilledTonalButton(onClick = onAdd) {
+                    Icon(
+                        Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(OporaIconSize.inline)
+                    )
+                    Spacer(Modifier.size(5.dp))
+                    Text(stringResource(R.string.mood_mark_action))
                 }
             }
             if (entries.isEmpty()) {

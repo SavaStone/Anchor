@@ -26,14 +26,14 @@ fun doseUnitsFor(dosage: String): Double {
     }
     if (amount <= 0.0 || amount > 10_000.0) return 1.0
     val consumed = fraction?.range?.last ?: decimal?.range?.last ?: return 1.0
-    val tail = trimmed.substring(consumed + 1).lowercase(Locale.ROOT)
+    val tail = trimmed.substring(consumed + 1).trimStart().lowercase(Locale.ROOT)
     if (tail.isBlank()) return amount
-    return if (COUNT_UNITS.containsMatchIn(tail)) amount else 1.0
+    return if (COUNT_UNITS.matchesAt(tail, 0)) amount else 1.0
 }
 
 /** Принимает и «18,5», и «18.5»; пустая строка — null. */
 fun parseAmount(text: String): Double? =
-    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
+    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 
 private val NUMERIC_PREFIX = Regex("""^(\d+(?:[.,]\d+)?)""")
 private val FRACTION_PREFIX = Regex("""^(\d+)\s*/\s*(\d+)""")

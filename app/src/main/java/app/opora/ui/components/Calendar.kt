@@ -117,13 +117,13 @@ fun MoodCalendar(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth < 328.dp || LocalDensity.current.fontScale >= 1.3f) {
                 Column {
-                    AdaptiveHeading(title, MaterialTheme.typography.titleLarge, Modifier.semantics { heading() })
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically, content = controls)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    AdaptiveHeading(title, MaterialTheme.typography.titleLarge, Modifier.weight(1f).semantics { heading() })
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
                     controls()
                 }
             }
