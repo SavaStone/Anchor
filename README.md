@@ -25,14 +25,6 @@ The release includes `SHA256SUMS.txt` for checking the downloaded file
 (`shasum -a 256 Anchor-1.1.1-beta.apk` on macOS). A checksum detects a mismatched
 download; it is not a substitute for Android's signing-key verification.
 
-**Moving from the old `app.opora` installation:** the Android application ID changed from `app.opora`
-to `io.github.savastone.anchor`. Android installs this version as a separate app;
-it does not update or automatically copy data from the old one. Export an encrypted
-backup in the old app and import it in the new app. Keep the old installation until
-you have checked the imported records. Reconfigure reminders, app lock, backup-folder
-access and optional WebDAV in the new app; do not assume permissions or credentials
-transfer automatically.
-
 ## What you can do
 
 | Section | Features |
@@ -52,17 +44,17 @@ lock; screenshot protection is available separately.
 
 ## Screenshots
 
-These English previews show the redesigned screens in light and dark themes. All records are fictional.
+Captured on an Android 15 emulator with English selected and fictional demo records.
 
 <p>
-  <img src="docs/screenshots/today.png" width="240" alt="Today in light theme, showing five mood choices in one row and two of three doses logged.">
-  <img src="docs/screenshots/mood.png" width="240" alt="Mood in dark theme, showing the November calendar, the selected day's check-in and 30-day averages.">
-  <img src="docs/screenshots/medication.png" width="240" alt="Medications in light theme, showing the selected week, the next dose and two logged doses.">
-  <img src="docs/screenshots/journal.png" width="240" alt="Journal in dark theme, with a pinned note, tag filters and dated entries.">
-  <img src="docs/screenshots/appointments.png" width="240" alt="Upcoming appointments with reminder times and a history of completed visits.">
+  <img src="docs/screenshots/today.png" width="240" alt="Today shows five mood choices in one row, with Good selected and two of four medication doses logged.">
+  <img src="docs/screenshots/mood.png" width="240" alt="December mood calendar in dark theme with a check-in for December 5 and 30-day averages.">
+  <img src="docs/screenshots/medication.png" width="240" alt="Medication schedule for November 30 to December 6, with two doses logged and two evening doses remaining.">
+  <img src="docs/screenshots/journal.png" width="240" alt="Journal in dark theme with a pinned entry titled What helped today and earlier entries below.">
+  <img src="docs/screenshots/appointments.png" width="240" alt="Two upcoming appointments with dates and reminder times.">
 </p>
 
-[Compare the section headers in both themes](docs/design/material-you-headers.png).
+[View the Mood, Medications and Journal headers](docs/design/material-you-headers.png).
 
 ## Your data
 
