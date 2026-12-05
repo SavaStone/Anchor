@@ -44,17 +44,17 @@ lock; screenshot protection is available separately.
 
 ## Screenshots
 
-Captured on an Android 15 emulator with English selected and fictional demo records.
+Anchor 1.1.1-beta on an Android 15 emulator, shown in English with fictional demo records.
 
 <p>
-  <img src="docs/screenshots/today.png" width="240" alt="Today shows five mood choices in one row, with Good selected and two of four medication doses logged.">
-  <img src="docs/screenshots/mood.png" width="240" alt="December mood calendar in dark theme with a check-in for December 5 and 30-day averages.">
-  <img src="docs/screenshots/medication.png" width="240" alt="Medication schedule for November 30 to December 6, with two doses logged and two evening doses remaining.">
-  <img src="docs/screenshots/journal.png" width="240" alt="Journal in dark theme with a pinned entry titled What helped today and earlier entries below.">
-  <img src="docs/screenshots/appointments.png" width="240" alt="Two upcoming appointments with dates and reminder times.">
+  <img src="docs/screenshots/1.1.1-beta/today.png" width="240" alt="Today shows five mood choices in one row, with Good selected and two of four medication doses logged.">
+  <img src="docs/screenshots/1.1.1-beta/mood.png" width="240" alt="December mood calendar in dark theme with a check-in for December 5 and 30-day averages.">
+  <img src="docs/screenshots/1.1.1-beta/medication.png" width="240" alt="Medication schedule for November 30 to December 6, with two doses logged and two evening doses remaining.">
+  <img src="docs/screenshots/1.1.1-beta/journal.png" width="240" alt="Journal in dark theme with a pinned entry titled What helped today and earlier entries below.">
+  <img src="docs/screenshots/1.1.1-beta/appointments.png" width="240" alt="Two upcoming appointments with dates and reminder times.">
 </p>
 
-[View the Mood, Medications and Journal headers](docs/design/material-you-headers.png).
+[View the Mood, Medications and Journal headers](docs/screenshots/1.1.1-beta/section-headers.png).
 
 ## Your data
 

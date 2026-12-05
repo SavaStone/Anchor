@@ -2,11 +2,29 @@
 
 ## 1.1.1-beta · December 5, 2026
 
-On the English mood scale, the lowest rating is now **Awful**. All five choices fit in a single row at the default text size on a compact phone. The scale switches to a list for larger text.
+Anchor 1.1.1-beta brings the Material You redesign to Today, Mood, Medications and Journal. Highlights since 1.0.1-beta include a redesigned daily check-in, a weekly medication calendar and fixes for journal drafts, dose tracking and reports.
 
-Download **Anchor-1.1.1-beta.apk**. This update uses the same signing certificate as the previous release.
+### Material You redesign
 
-APK SHA-256: `992f95c27ce25efaee5bf4a90e7baafbaf522d700bfbd6d45b5b47f38d01d125`
+- Today opens with the weekday and date. All five mood choices fit in one row on compact phones at the default text size. The English scale reads **Awful**, **Difficult**, **Okay**, **Good** and **Great**. Larger text uses a list. Sleep and anxiety remain available in the detailed check-in.
+- The journal editor has an unlined writing area, a date control with a subtle background and room for long titles to wrap.
+- In Medications, the Today, List and History tabs stay directly below the header. The floating add button leaves the list visible around it.
+
+### Medication history
+
+- Browse earlier weeks with the arrows or a swipe. Tap a missed day, review its scheduled doses and confirm the ones you took. Restoring a day records eligible doses and updates stock. You can undo the restoration.
+- Restoring a day preserves manually logged doses and leaves future doses pending. Repeated taps on the same dose deduct stock only once. Editing a medication preserves pending doses and snoozed reminders for unchanged time slots.
+
+### Other bug fixes
+
+- Journal edits are saved before you open the linked mood entry.
+- Report previews and PDF exports include both ends of the selected date range. All-time reports also include earlier journal entries and medication records from days without a mood check-in.
+
+[See all five Android emulator screenshots](https://github.com/SavaStone/Anchor/blob/main/README.md#screenshots).
+
+Download **Anchor-1.1.1-beta.apk**. This update uses the same signing certificate as 1.0.1-beta.
+
+APK SHA-256 `992f95c27ce25efaee5bf4a90e7baafbaf522d700bfbd6d45b5b47f38d01d125`
 
 ## 1.1.0-beta · December 5, 2026
 
