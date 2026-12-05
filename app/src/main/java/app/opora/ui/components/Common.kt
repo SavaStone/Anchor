@@ -247,32 +247,25 @@ fun DateChip(
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-        border = BorderStroke(1.dp, colors.primary),
+        color = colors.surfaceContainer,
+        contentColor = colors.onSurfaceVariant,
+        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = modifier.semantics {
             role = Role.Button
             contentDescription = changeDateLabel
         }
     ) {
         Row(
-            Modifier.heightIn(min = 48.dp).padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(OporaIconSize.inline))
             Text(dateLabel, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
-            Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp))
-                    if (LocalDensity.current.fontScale < 1.3f) {
-                        Text(stringResource(R.string.action_edit), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+            if (LocalDensity.current.fontScale < 1.3f) {
+                Text(stringResource(R.string.action_edit), style = MaterialTheme.typography.labelMedium)
+            } else {
+                Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp))
             }
         }
     }
