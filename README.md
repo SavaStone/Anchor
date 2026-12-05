@@ -55,11 +55,11 @@ lock; screenshot protection is available separately.
 These English previews show the redesigned screens in light and dark themes. All records are fictional.
 
 <p>
-  <img src="docs/screenshots/today.png" width="240" alt="Today in dark theme, with the date, five mood choices and the day's medications.">
-  <img src="docs/screenshots/mood.png" width="240" alt="Mood calendar in light theme, showing November and the selected day's check-in.">
-  <img src="docs/screenshots/medication.png" width="240" alt="Medications in light theme, with week navigation, daily status and today's doses.">
+  <img src="docs/screenshots/today.png" width="240" alt="Today in light theme, showing five mood choices in one row and two of three doses logged.">
+  <img src="docs/screenshots/mood.png" width="240" alt="Mood in dark theme, showing the November calendar, the selected day's check-in and 30-day averages.">
+  <img src="docs/screenshots/medication.png" width="240" alt="Medications in light theme, showing the selected week, the next dose and two logged doses.">
   <img src="docs/screenshots/journal.png" width="240" alt="Journal in dark theme, with a pinned note, tag filters and dated entries.">
-  <img src="docs/screenshots/appointments.png" width="240" alt="Upcoming appointments with dates, reminder times and calendar actions.">
+  <img src="docs/screenshots/appointments.png" width="240" alt="Upcoming appointments with reminder times and a history of completed visits.">
 </p>
 
 [Compare the section headers in both themes](docs/design/material-you-headers.png).
