@@ -3,7 +3,6 @@ package app.opora.ui.components
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.contentColorFor
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -247,9 +246,8 @@ fun DateChip(
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
-        color = colors.surfaceContainer,
+        color = colors.surfaceContainerHigh,
         contentColor = colors.onSurfaceVariant,
-        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = modifier.semantics {
             role = Role.Button
             contentDescription = changeDateLabel
