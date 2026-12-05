@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.defaultMinSize
@@ -48,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,7 +89,17 @@ fun MoodScaleCard(
 @Composable
 internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.3f) {
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val labels = MOOD_LEVELS.map { stringResource(it.labelRes) }
+        val gap = if (maxWidth < 320.dp) 2.dp else 4.dp
+        val available = with(density) {
+            (constraints.maxWidth - gap.roundToPx() * (labels.size - 1)) / labels.size - 2 * 1.dp.roundToPx()
+        }
+        val fitsInRow = density.fontScale < 1.3f && available >= with(density) { 48.dp.roundToPx() } &&
+            labels.all { measurer.measure(it, style = labelStyle, softWrap = false).size.width <= available }
+        if (!fitsInRow) {
             Column(
                 Modifier.fillMaxWidth().selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(OporaSpacing.xs)
@@ -105,21 +115,20 @@ internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
         } else {
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(gap)
             ) {
-                MOOD_LEVELS.forEach { level ->
+                MOOD_LEVELS.forEachIndexed { index, level ->
                     val selected = mood == level.value
-                    val label = stringResource(level.labelRes)
+                    val label = labels[index]
                     val description = stringResource(R.string.mood_a11y, label)
                     val rank = stringResource(R.string.mood_level_of_five, level.value)
-                    val weight by animateFloatAsState(if (selected) 1.24f else 1f, label = "choiceWidth")
                     val fill by animateColorAsState(
                         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                         label = "choiceTone"
                     )
                     val ink = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Column(
-                        Modifier.weight(weight).fillMaxHeight()
+                        Modifier.weight(1f).fillMaxHeight()
                             .clip(RoundedCornerShape(if (selected) 26.dp else 15.dp))
                             .background(fill)
                             .selectable(selected, role = Role.RadioButton) { onSelect(level.value) }
@@ -129,7 +138,7 @@ internal fun MoodScaleOptions(mood: Int?, onSelect: (Int) -> Unit) {
                     ) {
                         MoodFace(level.value, selected, size = 48.dp)
                         Spacer(Modifier.height(8.dp))
-                        Text(label, style = MaterialTheme.typography.labelSmall,
+                        Text(label, style = labelStyle, softWrap = false,
                             color = ink, textAlign = TextAlign.Center)
                     }
                 }

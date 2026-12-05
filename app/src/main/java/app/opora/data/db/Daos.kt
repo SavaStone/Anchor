@@ -362,6 +362,9 @@ interface ForgivenDoseDayDao {
     @Query("SELECT * FROM forgiven_dose_days")
     suspend fun getAll(): List<ForgivenDoseDayEntity>
 
+    @Query("SELECT * FROM forgiven_dose_days WHERE date = :date")
+    suspend fun forDay(date: Long): ForgivenDoseDayEntity?
+
     @Upsert
     suspend fun upsert(day: ForgivenDoseDayEntity)
 

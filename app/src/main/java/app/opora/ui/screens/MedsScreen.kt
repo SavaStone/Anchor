@@ -311,6 +311,54 @@ fun MedsScreen(
             ChapterHeader(stringResource(R.string.tab_meds), Chapter.Medication)
         }
 
+        stickyHeader(key = "tabs") {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // Allow horizontal scrolling at large font sizes to keep the full tab labels.
+                val largeFont = LocalDensity.current.fontScale >= 1.5f
+                val labels = listOf(
+                    stringResource(R.string.tab_today),
+                    stringResource(R.string.meds_tab_list),
+                    stringResource(R.string.meds_tab_history)
+                )
+                val descriptions = listOf(
+                    stringResource(R.string.meds_tab_today_desc),
+                    stringResource(R.string.meds_tab_list_desc),
+                    stringResource(R.string.meds_tab_history_desc)
+                )
+                Row(
+                    Modifier.fillMaxWidth().selectableGroup()
+                        .then(if (largeFont) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    labels.forEachIndexed { index, title ->
+                        val active = tab == index
+                        val tone by animateColorAsState(
+                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                            label = "medicationTab"
+                        )
+                        Box(
+                            (if (largeFont) Modifier else Modifier.weight(1f))
+                                .clip(RoundedCornerShape(if (active) 24.dp else 10.dp))
+                                .background(tone)
+                                .selectable(active, role = Role.Tab) { tab = index }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(title, style = MaterialTheme.typography.labelLarge,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = if (largeFont) Modifier.clearAndSetSemantics { contentDescription = descriptions[index] } else Modifier)
+                        }
+                    }
+                }
+            }
+        }
+
         if (state.loading) {
             item {
                 Box(
@@ -342,128 +390,69 @@ fun MedsScreen(
             }
         } else {
             if (tab == 0) {
-            item {
-                FlameStreakCard(
-                    streak = state.doseStreak,
-                    nextDoseText = nextDoseText,
-                    onForgive = vm::forgiveDay,
-                    onUnforgive = vm::unforgiveDay
-                )
-            }
+                item {
+                    FlameStreakCard(
+                        streak = state.doseStreak,
+                        nextDoseText = nextDoseText,
+                        onForgive = vm::forgiveDay,
+                        onUnforgive = vm::unforgiveDay
+                    )
+                }
 
-            item {
                 val low = state.meds.filter { med ->
                     val stock = med.inventoryCount
                     val threshold = med.refillThreshold
                     med.active && stock != null && threshold != null && stock <= threshold
                 }
                 if (low.isNotEmpty()) {
-                    OporaCard(color = MaterialTheme.colorScheme.errorContainer) {
-                        Column {
-                            IconTextRow(
-                                icon = Icons.Rounded.WarningAmber,
-                                title = stringResource(R.string.stock_low_title),
-                                subtitle = stringResource(R.string.stock_low_hint),
-                                titleStyle = MaterialTheme.typography.titleSmall,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                                titleColor = MaterialTheme.colorScheme.onErrorContainer,
-                                subtitleColor = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(Modifier.height(OporaSpacing.s))
-                            low.forEach { med ->
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .clickable(role = Role.Button) { onEditMedication(med.id) }
-                                        .heightIn(min = 48.dp)
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            R.string.stock_item_line,
-                                            med.name,
-                                            med.inventoryCount?.let { formatAmount(it, locale) }
-                                                ?: stringResource(R.string.common_dash),
-                                            unit(context, med)
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        stringResource(R.string.action_edit),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
-                                    )
-                                    Icon(
-                                        Icons.Outlined.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.size(OporaIconSize.inline)
-                                    )
+                    item {
+                        OporaCard(color = MaterialTheme.colorScheme.errorContainer) {
+                            Column {
+                                IconTextRow(
+                                    icon = Icons.Rounded.WarningAmber,
+                                    title = stringResource(R.string.stock_low_title),
+                                    subtitle = stringResource(R.string.stock_low_hint),
+                                    titleStyle = MaterialTheme.typography.titleSmall,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    titleColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    subtitleColor = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Spacer(Modifier.height(OporaSpacing.s))
+                                low.forEach { med ->
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .clickable(role = Role.Button) { onEditMedication(med.id) }
+                                            .heightIn(min = 48.dp)
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                R.string.stock_item_line,
+                                                med.name,
+                                                med.inventoryCount?.let { formatAmount(it, locale) }
+                                                    ?: stringResource(R.string.common_dash),
+                                                unit(context, med)
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            stringResource(R.string.action_edit),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        Icon(
+                                            Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.size(OporaIconSize.inline)
+                                        )
+                                    }
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-            }
-
-            stickyHeader(key = "tabs") {
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Три равные колонки при крупном шрифте не вмещают подписи:
-                    // «Сегодня» и «История» обрезались многоточием. Тогда показываем
-                    // короткие подписи и прокручиваемый ряд: текст не обрезается,
-                    // а полный смысл вкладки остаётся в описании для TalkBack.
-                    val largeFont = LocalDensity.current.fontScale >= 1.5f
-                    val labels = if (largeFont) {
-                        listOf(
-                            stringResource(R.string.meds_tab_day),
-                            stringResource(R.string.meds_tab_list),
-                            stringResource(R.string.meds_tab_archive)
-                        )
-                    } else {
-                        listOf(
-                            stringResource(R.string.tab_today),
-                            stringResource(R.string.meds_tab_list),
-                            stringResource(R.string.meds_tab_history)
-                        )
-                    }
-                    val descriptions = listOf(
-                        stringResource(R.string.meds_tab_today_desc),
-                        stringResource(R.string.meds_tab_list_desc),
-                        stringResource(R.string.meds_tab_history_desc)
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().selectableGroup()
-                            .then(if (largeFont) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        labels.forEachIndexed { index, title ->
-                            val active = tab == index
-                            val tone by animateColorAsState(
-                                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
-                                label = "medicationTab"
-                            )
-                            Box(
-                                (if (largeFont) Modifier else Modifier.weight(1f))
-                                    .clip(RoundedCornerShape(if (active) 24.dp else 10.dp))
-                                    .background(tone)
-                                    .selectable(active, role = Role.Tab) { tab = index }
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(title, style = MaterialTheme.typography.labelLarge,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = if (largeFont) Modifier.clearAndSetSemantics { contentDescription = descriptions[index] } else Modifier)
                             }
                         }
                     }
@@ -1371,14 +1360,14 @@ private fun FlameDay(
 ) {
     val lit = day.complete
     val tint = when {
-        day.forgiven -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.82f)
+        day.forgiven && lit -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.82f)
         lit -> MaterialTheme.colorScheme.tertiary
         day.burned -> MaterialTheme.colorScheme.error
         // Неподписанный день всё равно должен читаться: 45% давали ~2,2:1.
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val stateLabel = when {
-        day.forgiven -> stringResource(R.string.day_forgiven)
+        day.forgiven && lit -> stringResource(R.string.day_forgiven)
         day.complete -> stringResource(R.string.day_full)
         day.burned -> stringResource(R.string.meds_day_missed)
         day.restDay -> stringResource(R.string.meds_day_rest)
@@ -1409,7 +1398,7 @@ private fun FlameDay(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            if (lit || day.forgiven) Icons.Rounded.LocalFireDepartment
+            if (lit) Icons.Rounded.LocalFireDepartment
             else Icons.Outlined.LocalFireDepartment,
             contentDescription = null,
             tint = tint,

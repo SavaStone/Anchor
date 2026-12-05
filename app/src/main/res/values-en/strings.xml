@@ -86,12 +86,12 @@
     <string name="action_delete">Delete</string>
     <string name="stock_low_short">%1$s&#160;%2$s · running low</string>
 
-    <string name="restore_day_title">Count this day?</string>
-    <string name="restore_day_body">Not all doses on %1$s are logged. If they appeared by mistake, the day will count toward the streak again.</string>
-    <string name="restore_day_action">Count day</string>
-    <string name="forgiven_day_title">Remove day from streak?</string>
-    <string name="forgiven_day_body">The day will no longer count as a full day.</string>
-    <string name="forgiven_day_action">Remove from streak</string>
+    <string name="restore_day_title">Confirm doses for this day?</string>
+    <string name="restore_day_body">All scheduled doses due on %1$s so far will be marked as taken. Medication stock will be updated.</string>
+    <string name="restore_day_action">Confirm doses</string>
+    <string name="forgiven_day_title">Undo day restoration?</string>
+    <string name="forgiven_day_body">This will undo the dose entries made by the restoration and return the deducted stock. Later edits will be kept.</string>
+    <string name="forgiven_day_action">Undo restoration</string>
     <string name="day_forgiven">day counted toward the streak</string>
     <string name="day_incomplete">day is not over yet</string>
 

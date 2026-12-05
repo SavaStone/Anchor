@@ -3,6 +3,8 @@ package app.opora.ui.components
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.contentColorFor
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
@@ -89,6 +91,7 @@ import androidx.compose.ui.window.Dialog
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalConfiguration
@@ -240,31 +243,36 @@ fun DateChip(
     val locale = LocalConfiguration.current.locales[0]
     val dateLabel = date.dayMonth(locale)
     val changeDateLabel = stringResource(R.string.common_change_date_a11y, dateLabel)
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.semantics { contentDescription = changeDateLabel }
+        shape = MaterialTheme.shapes.extraLarge,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        border = BorderStroke(1.dp, colors.primary),
+        modifier = modifier.semantics {
+            role = Role.Button
+            contentDescription = changeDateLabel
+        }
     ) {
         Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = OporaSpacing.l),
+            Modifier.heightIn(min = 48.dp).padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Outlined.CalendarMonth,
-                contentDescription = null,
-                modifier = Modifier.size(OporaIconSize.inline),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(OporaSpacing.s))
-            Text(dateLabel, style = MaterialTheme.typography.labelLarge)
-            if (LocalDensity.current.fontScale < 1.3f) {
-                Spacer(Modifier.width(OporaSpacing.s))
-                Text(
-                    stringResource(R.string.action_edit),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+            Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(OporaIconSize.inline))
+            Text(dateLabel, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
+            Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp))
+                    if (LocalDensity.current.fontScale < 1.3f) {
+                        Text(stringResource(R.string.action_edit), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
     }

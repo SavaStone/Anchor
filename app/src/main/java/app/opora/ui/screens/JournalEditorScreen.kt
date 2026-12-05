@@ -7,8 +7,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -442,8 +440,6 @@ fun JournalEditorScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-            val lineInk = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
-            val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
             val bodyA11y = stringResource(R.string.journal_body_field_a11y)
             BasicTextField(
                 value = body,
@@ -451,14 +447,6 @@ fun JournalEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 210.dp)
-                    .drawBehind {
-                        val spacing = lineHeight.toPx().coerceAtLeast(1f)
-                        var y = spacing
-                        while (y < size.height) {
-                            drawLine(lineInk, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                            y += spacing
-                        }
-                    }
                     .semantics { contentDescription = bodyA11y },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface

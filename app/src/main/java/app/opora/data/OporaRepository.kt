@@ -19,6 +19,10 @@ import app.opora.data.db.SafetyPlanEntity
 import app.opora.data.db.journalDate
 import app.opora.data.prefs.SettingsRepository
 import app.opora.domain.EMOTIONS
+import app.opora.domain.DoseDaySchedule
+import app.opora.domain.RestoredDose
+import app.opora.domain.dosesToRestore
+import kotlinx.serialization.json.Json
 import app.opora.domain.MedSchedule
 import app.opora.domain.MoodStats
 import app.opora.domain.SYMPTOMS
@@ -49,6 +53,8 @@ import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
+
+data class RestoredDoseDays(val all: Set<Long>, val legacy: Set<Long>)
 
 class OporaRepository(
     private val context: Context,
@@ -467,91 +473,120 @@ class OporaRepository(
         }
     }
 
-    fun forgivenDoseDays(): Flow<Set<Long>> = forgivenDao.observeAll().map { list ->
-        list.mapTo(mutableSetOf()) { it.date }
+    fun forgivenDoseDays(): Flow<RestoredDoseDays> = forgivenDao.observeAll().map { rows ->
+        RestoredDoseDays(rows.map { it.date }.toSet(), rows.filter { it.doseChanges == null }.map { it.date }.toSet())
     }
 
-    /** День, ошибочно оставшийся без отметок, снова засчитывается в серию. */
-    suspend fun forgiveDoseDay(date: LocalDate) {
-        forgivenDao.upsert(ForgivenDoseDayEntity(date.toEpochDay()))
-    }
+    private val restoreJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
-    suspend fun unforgiveDoseDay(date: LocalDate) {
-        forgivenDao.delete(date.toEpochDay())
-    }
+    private inner class DoseNotifications {
+        val refill = mutableMapOf<String, MedicationEntity>()
+        val cancelRefill = mutableSetOf<String>()
+        val cancelDose = mutableSetOf<String>()
+        val snoozes = mutableMapOf<String, Long>()
 
-    suspend fun setDoseStatus(logId: String, status: String, note: String = "") =
-        doseStatusMutex.withLock {
-            var refillToPost: MedicationEntity? = null
-            var refillToCancel: String? = null
-            val updated = db.withTransaction {
-                val log = doseDao.byId(logId) ?: return@withTransaction false
-                val med = medDao.byId(log.medicationId)
-                // Прекращённое или удалённое лекарство не должно снова получить
-                // ожидающую дозу: «Вернуть в ожидание» иначе воскрешало бы её.
-                if (status == "pending" && (med == null || med.discontinuedAt != null)) {
-                    return@withTransaction false
-                }
-                val wasTaken = log.status == "taken"
-                val nowTaken = status == "taken"
-                val now = System.currentTimeMillis()
-                var deducted = log.stockDeducted
-                if (wasTaken != nowTaken) {
-                    if (nowTaken) {
-                        deducted = if (med?.inventoryCount != null) {
-                            // Списываем по снимку дозы в записи приёма: если лекарство
-                            // отредактировали позже, старый приём всё равно был на прежнюю дозу.
-                            val before = med.inventoryCount
-                            val amount = doseUnitsFor(log.dosage.ifBlank { med.dosage })
-                            doseDao.decrementInventory(med.id, amount, now)
-                            val updated = medDao.byId(med.id) ?: med
-                            val after = updated.inventoryCount ?: before
-                            val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
-                            // Повторные приёмы при уже низком запасе не должны слать
-                            // уведомление каждый раз — только момент пересечения порога.
-                            if (before > threshold && after <= threshold) refillToPost = updated
-                            (before - after).coerceAtLeast(0.0)
-                        } else {
-                            // Запас не учитывается — при отмене возвращать нечего.
-                            0.0
-                        }
-                    } else {
-                        if (med?.inventoryCount != null) {
-                            // Возвращаем ровно то, что было списано. Если запас был
-                            // меньше дозы, списание упёрлось в ноль — полная доза
-                            // создала бы запас из воздуха. null — запись старого формата.
-                            val restore = log.stockDeducted
-                                ?: doseUnitsFor(log.dosage.ifBlank { med.dosage })
-                            if (restore > 0.0) doseDao.incrementInventory(med.id, restore, now)
-                            val updated = medDao.byId(med.id) ?: med
-                            val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
-                            if ((updated.inventoryCount ?: 0.0) > threshold) {
-                                refillToCancel = updated.id
-                            }
-                        }
-                        deducted = 0.0
-                    }
-                }
-                doseDao.upsert(
-                    log.copy(
-                        status = status,
-                        takenAt = if (nowTaken) log.takenAt ?: now else null,
-                        snoozeUntil = null,
-                        note = note.ifBlank { log.note },
-                        stockDeducted = deducted,
-                        updatedAt = now
-                    )
-                )
-                true
+        suspend fun deliver() {
+            refill.values.forEach { notifyRefill(it) }
+            cancelRefill.forEach { Notify.cancelRefill(context, it) }
+            cancelDose.forEach { id ->
+                Notify.cancel(context, id)
+                alarms.cancelSnooze(id)
             }
-            if (!updated) return@withLock
-            refillToPost?.let { notifyRefill(it) }
-            refillToCancel?.let { Notify.cancelRefill(context, it) }
-            if (status != "pending") {
-                Notify.cancel(context, logId)
-                alarms.cancelSnooze(logId)
+            snoozes.forEach { (id, until) -> alarms.scheduleSnooze(id, until) }
+        }
+    }
+
+    /** Must run in the same transaction as the dose write. */
+    private suspend fun adjustDoseStock(
+        log: DoseLogEntity, med: MedicationEntity?, taking: Boolean, now: Long, effects: DoseNotifications
+    ): Double {
+        val before = med?.inventoryCount ?: return 0.0
+        val amount = doseUnitsFor(log.dosage.ifBlank { med.dosage })
+        if (taking) {
+            doseDao.decrementInventory(med.id, amount, now)
+        } else {
+            // Legacy logs predate stockDeducted. Otherwise refund only the actual deduction.
+            val refund = log.stockDeducted ?: amount
+            if (refund > 0) doseDao.incrementInventory(med.id, refund, now)
+        }
+        val updated = medDao.byId(med.id) ?: return 0.0
+        val after = updated.inventoryCount ?: return 0.0
+        val threshold = updated.refillThreshold ?: DEFAULT_REFILL_THRESHOLD
+        if (taking && (before > threshold || med.id in effects.refill) && after <= threshold) effects.refill[med.id] = updated
+        if (!taking && after > threshold) effects.cancelRefill.add(med.id)
+        return (before - after).coerceAtLeast(0.0)
+    }
+
+    suspend fun forgiveDoseDay(date: LocalDate) = doseStatusMutex.withLock {
+        val effects = DoseNotifications()
+        db.withTransaction {
+            val zone = ZoneId.systemDefault()
+            val now = LocalDateTime.now(zone)
+            val day = date.toEpochDay()
+            if (date > now.toLocalDate() || forgivenDao.forDay(day) != null) return@withTransaction
+            val history = doseDao.forDay(day)
+            val schedule = DoseDaySchedule(
+                medDao.getAll(), history, snapshotDao.getAll(), pauseDao.getAll(), now.toLocalDate()
+            )
+            val changes = dosesToRestore(date, schedule.slots(date), history, now, zone).map { change ->
+                val log = change.applied
+                val deducted = adjustDoseStock(log, medDao.byId(log.medicationId), true, log.updatedAt, effects)
+                val applied = log.copy(stockDeducted = deducted)
+                doseDao.upsert(applied)
+                effects.cancelDose.add(log.id)
+                change.copy(applied = applied)
+            }
+            if (changes.isNotEmpty()) {
+                forgivenDao.upsert(ForgivenDoseDayEntity(day, restoreJson.encodeToString(changes)))
             }
         }
+        effects.deliver()
+    }
+
+    suspend fun unforgiveDoseDay(date: LocalDate) = doseStatusMutex.withLock {
+        val effects = DoseNotifications()
+        db.withTransaction {
+            val day = date.toEpochDay()
+            val marker = forgivenDao.forDay(day) ?: return@withTransaction
+            val now = System.currentTimeMillis()
+            val changes = marker.doseChanges?.let { restoreJson.decodeFromString<List<RestoredDose>>(it) }.orEmpty()
+            for (change in changes) {
+                val log = change.applied
+                if (!change.canUndo(doseDao.byId(log.id), day)) continue
+                adjustDoseStock(log, medDao.byId(log.medicationId), false, now, effects)
+                val previous = change.previous
+                if (previous == null) {
+                    doseDao.deleteById(log.id)
+                } else {
+                    doseDao.upsert(previous)
+                    previous.snoozeUntil?.takeIf { it > now && previous.status == "pending" }
+                        ?.let { effects.snoozes[log.id] = it }
+                }
+            }
+            forgivenDao.delete(day)
+        }
+        effects.deliver()
+    }
+
+    suspend fun setDoseStatus(logId: String, status: String, note: String = "") = doseStatusMutex.withLock {
+        val effects = DoseNotifications()
+        db.withTransaction {
+            val log = doseDao.byId(logId) ?: return@withTransaction
+            val med = medDao.byId(log.medicationId)
+            if (status == "pending" && (med == null || med.discontinuedAt != null)) return@withTransaction
+            val taking = status == "taken"
+            val now = System.currentTimeMillis()
+            val deducted = if ((log.status == "taken") != taking) {
+                adjustDoseStock(log, med, taking, now, effects)
+            } else log.stockDeducted
+            doseDao.upsert(log.copy(
+                status = status, takenAt = if (taking) log.takenAt ?: now else null,
+                snoozeUntil = null, note = note.ifBlank { log.note }, stockDeducted = deducted, updatedAt = now
+            ))
+            if (status != "pending") effects.cancelDose.add(logId)
+        }
+        effects.deliver()
+    }
 
     suspend fun undoDose(logId: String) = setDoseStatus(logId, "pending")
 

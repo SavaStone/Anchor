@@ -30,7 +30,7 @@ class LocalizationResourcesTest {
         assertEquals("Anchor", en.getString(R.string.app_name))
         assertEquals("Приём: Тест", ru.getString(R.string.notif_med_title, "Тест"))
         assertEquals("Dose: Test", en.getString(R.string.notif_med_title, "Test"))
-        assertEquals("Очень тяжело", ru.getString(R.string.mood_1))
+        assertEquals("Ужасно", ru.getString(R.string.mood_1))
         assertEquals("Very difficult", en.getString(R.string.mood_1))
         assertEquals("Без приёма", ru.getString(R.string.dose_status_skipped))
         assertEquals("Skipped", en.getString(R.string.dose_status_skipped))

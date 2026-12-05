@@ -20,7 +20,7 @@
         <item quantity="many">отметок</item>
         <item quantity="other">отметки</item>
     </plurals>
-    <string name="mood_scale_hint">1 — очень тяжело, 5 — отлично</string>
+    <string name="mood_scale_hint">1 — ужасно, 5 — отлично</string>
     <string name="mood_anxiety_title">Тревога</string>
     <string name="mood_anxiety_hint">0 — спокойно, 10 — очень сильная</string>
     <string name="mood_energy_title">Энергия</string>

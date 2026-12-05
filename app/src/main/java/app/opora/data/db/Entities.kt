@@ -231,7 +231,9 @@ data class SafetyPlanEntity(
 @Entity(tableName = "forgiven_dose_days")
 data class ForgivenDoseDayEntity(
     /** LocalDate.toEpochDay(). День, ошибочно не отмеченный, не рвёт серию. */
-    @PrimaryKey val date: Long
+    @PrimaryKey val date: Long,
+    /** Edits made by this restoration. Null identifies a pre-v12 streak-only marker. */
+    val doseChanges: String? = null
 )
 
 /** Дата записи: явная entryDate или день создания у старых записей. */

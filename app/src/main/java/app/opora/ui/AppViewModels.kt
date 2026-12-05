@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.opora.AppContainer
+import app.opora.data.RestoredDoseDays
 import app.opora.data.OporaRepository
 import app.opora.data.db.AppointmentEntity
 import app.opora.data.db.DoseLogEntity
@@ -75,7 +76,7 @@ data class TodayUiState(
 
 private data class TodayExtras(
     val doseHistory: List<DoseLogEntity>,
-    val forgiven: Set<Long>,
+    val forgiven: RestoredDoseDays,
     val settings: AppSettings,
     val snapshots: List<ScheduleSnapshotEntity>,
     val pauses: List<MedicationPauseEntity>
@@ -131,8 +132,8 @@ class TodayViewModel(private val repo: OporaRepository) : ViewModel() {
             val todayEpoch = today.toEpochDay()
             val moodsToday = moods.filter { it.date == todayEpoch }.sortedBy { it.createdAt }
             val cache = streakCache.statesFor(
-                meds, extra.doseHistory, extra.forgiven, extra.snapshots,
-                extra.pauses, today
+                meds, extra.doseHistory, extra.forgiven.all, extra.snapshots,
+                extra.pauses, today, extra.forgiven.legacy
             )
             TodayUiState(
                 loading = false,
@@ -147,7 +148,8 @@ class TodayViewModel(private val repo: OporaRepository) : ViewModel() {
                 doseStreak = doseStreak(
                     meds = meds,
                     logs = extra.doseHistory,
-                    forgivenDays = extra.forgiven,
+                    forgivenDays = extra.forgiven.all,
+                    legacyForgivenDays = extra.forgiven.legacy,
                     today = today,
                     now = now,
                     snapshots = extra.snapshots,
@@ -391,7 +393,7 @@ class MedsViewModel(private val repo: OporaRepository) : ViewModel() {
                 ) { meds, doses, history, longHistory, timed ->
                     val (extra, now) = timed
                     val (forgiven, snapshots, pauses) = extra
-                    val cache = streakCache.statesFor(meds, longHistory, forgiven, snapshots, pauses, day)
+                    val cache = streakCache.statesFor(meds, longHistory, forgiven.all, snapshots, pauses, day, forgiven.legacy)
                     MedsUiState(
                         loading = false,
                         today = day,
@@ -401,14 +403,15 @@ class MedsViewModel(private val repo: OporaRepository) : ViewModel() {
                         doseStreak = doseStreak(
                             meds = meds,
                             logs = longHistory,
-                            forgivenDays = forgiven,
+                            forgivenDays = forgiven.all,
+                            legacyForgivenDays = forgiven.legacy,
                             today = day,
                             now = now,
                             snapshots = snapshots,
                             pauses = pauses,
                             dayCache = cache
                         ),
-                        forgivenDays = forgiven,
+                        forgivenDays = forgiven.all,
                         nextDose = repo.nextDose()
                     )
                 }.catch { emit(MedsUiState(loading = false, error = true, today = day)) }

@@ -30,7 +30,7 @@
     <string name="notif_daily_text">Отметьте настроение — это займёт минуту</string>
     <string name="notif_appointment_title">Приём: %1$s</string>
 
-    <string name="mood_1">Очень тяжело</string>
+    <string name="mood_1">Ужасно</string>
     <string name="mood_2">Тяжело</string>
     <string name="mood_3">Средне</string>
     <string name="mood_4">Хорошо</string>
@@ -85,12 +85,12 @@
     <string name="action_delete">Удалить</string>
     <string name="stock_low_short">%1$s&#160;%2$s · заканчивается</string>
 
-    <string name="restore_day_title">Засчитать день?</string>
-    <string name="restore_day_body">За %1$s отмечены не все приёмы. Если они появились случайно, день снова войдёт в серию.</string>
-    <string name="restore_day_action">Засчитать день</string>
-    <string name="forgiven_day_title">Убрать день из серии?</string>
-    <string name="forgiven_day_body">День снова станет днём без полной серии.</string>
-    <string name="forgiven_day_action">Убрать из серии</string>
+    <string name="restore_day_title">Подтвердить приёмы за день?</string>
+    <string name="restore_day_body">Все плановые приёмы за %1$s, время которых уже наступило, будут отмечены как принятые. Остатки лекарств обновятся.</string>
+    <string name="restore_day_action">Подтвердить приёмы</string>
+    <string name="forgiven_day_title">Отменить восстановление дня?</string>
+    <string name="forgiven_day_body">Приложение отменит отметки, добавленные при восстановлении, и вернёт списанный запас. Ваши последующие правки сохранятся.</string>
+    <string name="forgiven_day_action">Отменить восстановление</string>
     <string name="day_forgiven">день засчитан в серию</string>
     <string name="day_incomplete">день ещё не завершён</string>
 

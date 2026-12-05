@@ -64,6 +64,36 @@ class MedicationDoseIntegrityTest {
     }
 
     @Test
+    fun restoringDayAndUndoingItCreditsOnlyChangedDosesOnce() = runBlocking {
+        val yesterday = today.minusDays(1)
+        val med = seed(stock = 20.0, startDate = yesterday)
+        db.medicationDao().upsert(med.copy(timesCsv = "08:00,12:00,18:00"))
+        repo.ensureTodayLogs(yesterday)
+        val day = yesterday.toEpochDay()
+        val initial = db.doseDao().forDay(day).sortedBy { it.scheduledTime }
+        repo.setDoseStatus(initial[0].id, "taken")
+        repo.setDoseStatus(initial[1].id, "skipped", "original note")
+        db.doseDao().deleteById(initial[2].id)
+        val manual = db.doseDao().byId(initial[0].id)
+        val skipped = db.doseDao().byId(initial[1].id)
+        coroutineScope {
+            List(3) { async(Dispatchers.Default) { repo.forgiveDoseDay(yesterday) } }.awaitAll()
+        }
+        assertEquals(3, db.doseDao().forDay(day).count { it.status == "taken" })
+        assertEquals(17.0, db.medicationDao().byId(med.id)!!.inventoryCount!!, 0.0)
+        // A later manual edit must survive undo, even after reopening the repository.
+        repo.updateDoseTime(initial[2].id, java.time.LocalTime.of(18, 30))
+        val reopened = OporaRepository(repo.appContext, db, SettingsRepository(repo.appContext))
+        reopened.unforgiveDoseDay(yesterday)
+        reopened.unforgiveDoseDay(yesterday)
+        assertEquals(manual, db.doseDao().byId(initial[0].id))
+        assertEquals(skipped, db.doseDao().byId(initial[1].id))
+        assertEquals("taken", db.doseDao().byId(initial[2].id)!!.status)
+        assertEquals(18.0, db.medicationDao().byId(med.id)!!.inventoryCount!!, 0.0)
+        assertNull(db.forgivenDoseDayDao().forDay(day))
+    }
+
+    @Test
     fun undoAfterMedicationDeletionKeepsTakenDose() = runBlocking {
         val med = seed()
         val dose = db.doseDao().forDay(today.toEpochDay()).single()
